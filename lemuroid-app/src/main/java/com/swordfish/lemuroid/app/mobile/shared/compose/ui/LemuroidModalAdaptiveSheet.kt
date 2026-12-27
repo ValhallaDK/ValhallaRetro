@@ -223,7 +223,7 @@ private fun LemuroidModalBottomSheet(
     content: @Composable (ColumnScope.(() -> Unit) -> Unit)
 ) {
     val sheetState =
-        rememberBottomSheetState(
+        rememberModalBottomSheetState(
             skipPartiallyExpanded = true,
         )
     val scope = rememberCoroutineScope()
