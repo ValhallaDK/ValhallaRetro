@@ -19,6 +19,8 @@ internal data class RomEntry(
     val license: String,
     val system: String,
     val sha256: String = "",
+    val coverUrl: String = "",
+    val description: String = "",
 )
 
 internal object RomCatalog {
@@ -57,7 +59,9 @@ internal object RomCatalog {
         require(entry.license.isNotBlank() && entry.license.length <= 160) { "A distribution license or permission is required" }
         val hash = entry.sha256.trim().lowercase(Locale.ROOT)
         require(hash.isEmpty() || hash.matches(Regex("[0-9a-f]{64}"))) { "Invalid SHA-256" }
-        return entry.copy(url = validUrl(entry.url), filename = filename, system = system, sha256 = hash)
+        val cover = entry.coverUrl.trim().takeIf { it.isNotEmpty() }?.let(::validUrl).orEmpty()
+        require(entry.description.length <= 1000) { "Description too long" }
+        return entry.copy(url = validUrl(entry.url), filename = filename, system = system, sha256 = hash, coverUrl = cover)
     }
 
     fun read(source: String): List<RomEntry> {
@@ -92,11 +96,19 @@ internal object RomCatalog {
                         license = item.getString("license"),
                         system = item.optString("system"),
                         sha256 = item.optString("sha256"),
+                        coverUrl = item.optString("coverUrl").takeIf { it.isNotBlank() }
+                            ?.let { response.request.url.resolve(it)?.toString() ?: error("Invalid cover URL") }.orEmpty(),
+                        description = item.optString("description"),
                     ),
                 )
             }
         }
     }
+
+    fun systemFor(entry: RomEntry): String =
+        entry.system.ifEmpty {
+            GameSystem.findByUniqueFileExtension(entry.filename.substringAfterLast('.'))?.id?.dbname.orEmpty()
+        }
 
     fun sources(context: Context, key: String = "sources"): List<String> {
         val saved = context.getSharedPreferences("rom_browser", Context.MODE_PRIVATE).getString(key, "[]")

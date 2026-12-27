@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="rom_browser_title">ROM-browser</string>
+    <string name="rom_browser_title">ROM-butik</string>
     <string name="rom_browser_legal">Tilføj homebrew, public domain eller andre lovligt distribuerede ROM-kataloger. Ingen kommercielle spil medfølger.</string>
     <string name="rom_browser_sources">ROM-kilder</string>
     <string name="rom_browser_source_url">HTTPS-katalogadresse (JSON)</string>
@@ -46,4 +46,7 @@
     <string name="rom_browser_bookmark_remove">Fjern bogmærke</string>
     <string name="rom_browser_web_hint">Indtast en lovlig ROM-kilde eller din egen server. Direkte HTTPS-downloads kan importeres; sider med login eller cookies virker ikke nødvendigvis.</string>
     <string name="rom_browser_web_invalid">Kun gyldige HTTPS-downloadlinks og hjemmesider understøttes.</string>
+    <string name="rom_store_all">Alle konsoller</string>
+    <string name="rom_store_results">%1$d spil</string>
+    <string name="rom_store_download_count">Downloads (%1$d)</string>
 </resources>

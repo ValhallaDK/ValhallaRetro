@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="rom_browser_title">ROM Browser</string>
+    <string name="rom_browser_title">ROM Store</string>
     <string name="rom_browser_legal">Add homebrew, public-domain or otherwise authorized ROM catalogs. No commercial games are included.</string>
     <string name="rom_browser_sources">ROM sources</string>
     <string name="rom_browser_source_url">HTTPS catalog URL (JSON)</string>
@@ -46,4 +46,7 @@
     <string name="rom_browser_bookmark_remove">Remove bookmark</string>
     <string name="rom_browser_web_hint">Enter an authorized ROM source or your own server. Direct HTTPS file downloads can be imported; sites requiring cookies or sign-in may not work.</string>
     <string name="rom_browser_web_invalid">Only valid HTTPS download links and websites are supported.</string>
+    <string name="rom_store_all">All consoles</string>
+    <string name="rom_store_results">%1$d games</string>
+    <string name="rom_store_download_count">Downloads (%1$d)</string>
 </resources>

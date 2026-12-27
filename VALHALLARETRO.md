@@ -6,7 +6,7 @@ The upstream COPYING and contributor attribution are retained. The app ID is
 installation alongside Lemuroid. Existing Libretro cores and emulator features
 are retained.
 
-## ROM Browser (Android mobile)
+## ROM Store (Android mobile)
 
 Open the cloud download icon in the navigation bar. Add an HTTPS URL for a
 catalog you own or that distributes legally licensed homebrew/public-domain ROMs.
@@ -44,11 +44,11 @@ file and can launch without downloading again. Choosing another Play now
 request replaces the pending auto-launch; existing downloads are not cancelled.
 The download queue also provides a Play now button for completed files.
 
-The built-in HTTPS website browser has local bookmarks and hands a user-selected
-direct file link into the same ROM download flow. It does not bundle third-party
-ROM sites, extract browser cookies or bypass login, captchas, ads or other
-access restrictions; links requiring authentication or blob URLs may not work.
-Enter the correct license/permission and console when prompted.
+The ROM Store is a native grid with console filters, game search and cover cards.
+Use ROM sources to manage your catalogs and direct authorized file links.
+No fixed third-party download sites are bundled. Optional catalog fields
+`coverUrl` (HTTPS image, which the catalog operator is authorized to distribute)
+and `description` (up to 1,000 characters) enrich the store cards.
 
 Downloads enter a persistent serial WorkManager queue, wait for a network,
 display progress, and are stored in the application's own downloaded-roms
@@ -65,8 +65,7 @@ The ROM browser is currently mobile-only; existing TV features remain intact.
 ## APK
 
 Open the Actions tab → ValhallaRetro APK → Run workflow (or push to master).
-The workflow builds the free/dynamic debug variant with JDK 17, the upstream
-Android SDK version, and recursively checked-out core submodule. The
+The workflow builds the free/dynamic debug variant with JDK 17, the Android SDK 36 (matching the target SDK), and recursively checked-out core submodule. The
 ValhallaRetro-debug artifact contains the installable debug APK when the
 workflow succeeds. Release signing is not configured in this fork.
 

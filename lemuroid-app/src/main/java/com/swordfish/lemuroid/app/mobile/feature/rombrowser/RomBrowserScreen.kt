@@ -2,16 +2,26 @@
 package com.swordfish.lemuroid.app.mobile.feature.rombrowser
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items as rowItems
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.VideogameAsset
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -27,7 +37,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import coil.compose.AsyncImage
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -69,7 +83,9 @@ fun RomBrowserScreen(
     var pending by remember { mutableStateOf<Pair<RomEntry, Boolean>?>(null) }
     var showDirect by remember { mutableStateOf(false) }
     var directLink by remember { mutableStateOf<Pair<String, String>?>(null) }
-    var showWeb by rememberSaveable { mutableStateOf(false) }
+    var showSources by rememberSaveable { mutableStateOf(sources.isEmpty()) }
+    var showQueue by rememberSaveable { mutableStateOf(false) }
+    var consoleFilter by rememberSaveable { mutableStateOf("*") }
     var playWorkId by rememberSaveable { mutableStateOf<String?>(null) }
     var playUri by rememberSaveable { mutableStateOf<String?>(null) }
     var resumed by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
@@ -101,9 +117,9 @@ fun RomBrowserScreen(
 
     // Only launch from the resumed browser screen, and only after the actual ROM
     // has been indexed. Leaving the screen does not start a game in the background.
-    LaunchedEffect(playUri, busy, resumed, showWeb) {
+    LaunchedEffect(playUri, busy, resumed) {
         val uri = playUri ?: return@LaunchedEffect
-        if (busy || !resumed || showWeb) return@LaunchedEffect
+        if (busy || !resumed) return@LaunchedEffect
         repeat(30) {
             val game = withContext(Dispatchers.IO) { database.gameDao().selectByFileUri(uri) }
             if (game != null) {
@@ -168,6 +184,7 @@ fun RomBrowserScreen(
 
     LaunchedEffect(selected, refresh) {
         entries = emptyList()
+        consoleFilter = "*"
         message = null
         val source = selected ?: return@LaunchedEffect
         loading = true
@@ -182,75 +199,82 @@ fun RomBrowserScreen(
         }
     }
 
-    val filtered = remember(entries, query) {
+    val consoles = remember(entries) { entries.map(RomCatalog::systemFor).distinct().sorted() }
+    val filtered = remember(entries, query, consoleFilter) {
         entries.filter {
-            it.title.contains(query, ignoreCase = true) ||
-                it.system.contains(query, ignoreCase = true) ||
-                it.filename.contains(query, ignoreCase = true)
+            (consoleFilter == "*" || RomCatalog.systemFor(it) == consoleFilter) &&
+                (it.title.contains(query, ignoreCase = true) ||
+                    RomCatalog.systemFor(it).contains(query, ignoreCase = true) ||
+                    it.filename.contains(query, ignoreCase = true))
         }
     }
 
-    if (showWeb) {
-        WebRomBrowser(
-            onClose = { showWeb = false },
-            onDownload = { url, filename ->
-                showWeb = false
-                directLink = url to filename
-                showDirect = true
-            },
-        )
-    } else LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 152.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item {
-            Text(stringResource(R.string.rom_browser_title), style = MaterialTheme.typography.headlineMedium)
-            Text(stringResource(R.string.rom_browser_legal), style = MaterialTheme.typography.bodyMedium)
-            if (playWorkId != null || playUri != null) {
-                Text(stringResource(R.string.rom_browser_pending_play), color = MaterialTheme.colorScheme.primary)
-                TextButton(onClick = { playWorkId = null; playUri = null }) {
-                    Text(stringResource(R.string.rom_browser_cancel_autoplay))
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.rom_browser_title), style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(R.string.rom_browser_legal), style = MaterialTheme.typography.bodyMedium)
+                if (playWorkId != null || playUri != null) {
+                    Text(stringResource(R.string.rom_browser_pending_play), color = MaterialTheme.colorScheme.primary)
+                    TextButton(onClick = { playWorkId = null; playUri = null }) {
+                        Text(stringResource(R.string.rom_browser_cancel_autoplay))
+                    }
                 }
-            }
-            message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Button(onClick = { showWeb = true }) { Text(stringResource(R.string.rom_browser_web)) }
-        }
-
-        item {
-            Text(stringResource(R.string.rom_browser_sources), style = MaterialTheme.typography.titleLarge)
-            OutlinedTextField(
-                value = sourceInput,
-                onValueChange = { sourceInput = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.rom_browser_source_url)) },
-                singleLine = true,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = {
-                    runCatching { RomCatalog.validUrl(sourceInput) }
-                        .onSuccess { url ->
-                            sources = (sources + url).distinct()
-                            RomCatalog.saveSources(context, sources)
-                            selected = url
-                            sourceInput = ""
-                            refresh++
-                        }
-                        .onFailure { message = it.message }
-                }, enabled = sourceInput.isNotBlank()) {
-                    Text(stringResource(R.string.rom_browser_add_source))
-                }
-                TextButton(onClick = { directLink = null; showDirect = true }) {
-                    Text(stringResource(R.string.rom_browser_direct))
+                message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { showSources = !showSources }) {
+                        Text(stringResource(R.string.rom_browser_sources))
+                    }
+                    TextButton(onClick = { showQueue = !showQueue }) {
+                        Text(stringResource(R.string.rom_store_download_count, downloads.count { !it.state.isFinished }))
+                    }
                 }
             }
         }
 
-        items(sources, key = { "source:" + it }) { source ->
+        if (showSources) item(span = { GridItemSpan(maxLineSpan) }) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.rom_browser_sources), style = MaterialTheme.typography.titleLarge)
+                OutlinedTextField(
+                    value = sourceInput,
+                    onValueChange = { sourceInput = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.rom_browser_source_url)) },
+                    singleLine = true,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        runCatching { RomCatalog.validUrl(sourceInput) }
+                            .onSuccess { url ->
+                                sources = (sources + url).distinct()
+                                RomCatalog.saveSources(context, sources)
+                                selected = url
+                                sourceInput = ""
+                                refresh++
+                                showSources = false
+                            }
+                            .onFailure { message = it.message }
+                    }, enabled = sourceInput.isNotBlank()) {
+                        Text(stringResource(R.string.rom_browser_add_source))
+                    }
+                    TextButton(onClick = { directLink = null; showDirect = true }) {
+                        Text(stringResource(R.string.rom_browser_direct))
+                    }
+                }
+            }
+        }
+
+        if (showSources) items(sources, key = { "source:" + it }, span = { GridItemSpan(maxLineSpan) }) { source ->
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(10.dp)) {
                     Text(source, style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { selected = source; refresh++ }) {
+                        TextButton(onClick = { selected = source; refresh++; showSources = false }) {
                             Text(stringResource(if (source == selected) R.string.rom_browser_refresh else R.string.rom_browser_open))
                         }
                         TextButton(onClick = {
@@ -265,14 +289,17 @@ fun RomBrowserScreen(
             }
         }
 
-        item {
-            Text(stringResource(R.string.rom_browser_downloads), style = MaterialTheme.typography.titleLarge)
-            if (downloads.isEmpty()) Text(stringResource(R.string.rom_browser_queue_empty))
+        if (showQueue) item(span = { GridItemSpan(maxLineSpan) }) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.rom_browser_downloads), style = MaterialTheme.typography.titleLarge)
+                if (downloads.isEmpty()) Text(stringResource(R.string.rom_browser_queue_empty))
+            }
         }
 
-        items(
+        if (showQueue) items(
             downloads.sortedBy { if (it.state == WorkInfo.State.RUNNING) 0 else if (!it.state.isFinished) 1 else 2 },
             key = { "download:" + it.id },
+            span = { GridItemSpan(maxLineSpan) },
         ) { work ->
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
@@ -307,40 +334,72 @@ fun RomBrowserScreen(
             }
         }
 
-        item {
-            Text(stringResource(R.string.rom_browser_catalog), style = MaterialTheme.typography.titleLarge)
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.rom_browser_search)) },
-                singleLine = true,
-            )
-            if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            if (!loading && filtered.isEmpty()) {
-                Text(stringResource(if (selected == null) R.string.rom_browser_no_source else R.string.rom_browser_no_results))
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.rom_browser_catalog), style = MaterialTheme.typography.titleLarge)
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.rom_browser_search)) },
+                    singleLine = true,
+                )
+                if (consoles.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item {
+                            FilterChip(selected = consoleFilter == "*", onClick = { consoleFilter = "*" }, label = { Text(stringResource(R.string.rom_store_all)) })
+                        }
+                        rowItems(consoles) { id ->
+                            val label = GameSystem.all().firstOrNull { it.id.dbname == id }
+                                ?.let { stringResource(it.titleResId) } ?: stringResource(R.string.rom_browser_auto)
+                            FilterChip(selected = consoleFilter == id, onClick = { consoleFilter = id }, label = { Text(label) })
+                        }
+                    }
+                    Text(stringResource(R.string.rom_store_results, filtered.size), style = MaterialTheme.typography.bodySmall)
+                }
+                if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                if (!loading && filtered.isEmpty()) {
+                    Text(stringResource(if (selected == null) R.string.rom_browser_no_source else R.string.rom_browser_no_results))
+                }
             }
         }
 
         items(filtered) { entry ->
             Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(entry.title, style = MaterialTheme.typography.titleMedium)
-                    val system = entry.system.ifEmpty {
-                        GameSystem.findByUniqueFileExtension(entry.filename.substringAfterLast('.'))?.id?.dbname.orEmpty()
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Filled.VideogameAsset, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        if (entry.coverUrl.isNotEmpty()) {
+                            AsyncImage(
+                                model = entry.coverUrl,
+                                contentDescription = entry.title,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Fit,
+                            )
+                        }
                     }
+                    Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    val system = RomCatalog.systemFor(entry)
                     val systemLabel = GameSystem.all().firstOrNull { it.id.dbname == system }
                         ?.let { stringResource(it.titleResId) } ?: stringResource(R.string.rom_browser_auto)
-                    Text(systemLabel + " • " + entry.license, style = MaterialTheme.typography.bodySmall)
-                    Text(entry.filename, style = MaterialTheme.typography.bodySmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { requestEntry(entry, true) }) { Text(stringResource(R.string.rom_browser_play_now)) }
-                        TextButton(onClick = { requestEntry(entry, false) }) { Text(stringResource(R.string.rom_browser_save_later)) }
+                    Text(systemLabel, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(entry.license, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (entry.description.isNotBlank()) {
+                        Text(entry.description, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    Button(onClick = { requestEntry(entry, true) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.rom_browser_play_now))
+                    }
+                    TextButton(onClick = { requestEntry(entry, false) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.rom_browser_save_later))
                     }
                 }
             }
         }
-        item { Text(" ", modifier = Modifier.padding(bottom = 16.dp)) }
+        item(span = { GridItemSpan(maxLineSpan) }) { Text(" ", modifier = Modifier.padding(bottom = 16.dp)) }
     }
 
     pending?.let { (entry, play) ->

@@ -40,6 +40,8 @@ class RomCatalogTest {
             rom.copy(system = "nes"),
             rom.copy(license = ""),
             rom.copy(sha256 = "bad"),
+            rom.copy(coverUrl = "http://example.org/cover.png"),
+            rom.copy(description = "x".repeat(1001)),
         ).forEach { invalid ->
             assertTrue(runCatching { RomCatalog.validate(invalid) }.isFailure)
         }
