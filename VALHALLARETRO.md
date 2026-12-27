@@ -37,9 +37,23 @@ snes, gb, gbc, gba, n64, nds, md, sms, psx, psp. The license claim is furnished
 by the source, not independently verified, and you must confirm permission
 before downloading.
 
+Choose **Play now** to queue the ROM, wait for the real library entry, and start
+it automatically while the browser is in the foreground. **Save for later**
+only downloads and indexes. Reopening the same catalog ROM reuses its local
+file and can launch without downloading again. Choosing another Play now
+request replaces the pending auto-launch; existing downloads are not cancelled.
+The download queue also provides a Play now button for completed files.
+
+The built-in HTTPS website browser has local bookmarks and hands a user-selected
+direct file link into the same ROM download flow. It does not bundle third-party
+ROM sites, extract browser cookies or bypass login, captchas, ads or other
+access restrictions; links requiring authentication or blob URLs may not work.
+Enter the correct license/permission and console when prompted.
+
 Downloads enter a persistent serial WorkManager queue, wait for a network,
 display progress, and are stored in the application's own downloaded-roms
-directory without overwriting existing games. Partial files are hidden from
+directory without overwriting existing games. An entry-specific stable path avoids
+repeat downloads; a free-space check reserves 64 MiB. Partial files are hidden from
 the scanner. ZIP entry names and expanded sizes are checked; the existing
 Lemuroid scanner handles supported single-ROM archives. The limit is 4 GiB
 per download and 8 GiB expanded ZIP size. Multi-file disc sets, RAR/7z and

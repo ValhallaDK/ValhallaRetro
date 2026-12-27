@@ -28,4 +28,22 @@
     <string name="rom_browser_system">Konsol-ID (valgfrit, fx gba)</string>
     <string name="rom_browser_license">Licens eller tilladelse</string>
     <string name="rom_browser_continue">Fortsæt</string>
+    <string name="rom_browser_play_now">Spil nu</string>
+    <string name="rom_browser_save_later">Gem til senere</string>
+    <string name="rom_browser_pending_play">Spillet starter efter download og biblioteksscanning.</string>
+    <string name="rom_browser_cancel_autoplay">Annuller automatisk start</string>
+    <string name="rom_browser_not_recognized">ROM-filen er downloadet, men spillet blev ikke genkendt. Tjek konsol og filformat, eller scan biblioteket igen.</string>
+    <string name="rom_browser_already_downloaded">Denne ROM er allerede downloadet.</string>
+    <string name="rom_browser_queue_error">ROM-download kunne ikke startes.</string>
+    <string name="rom_browser_web">Åbn webbrowser</string>
+    <string name="rom_browser_close_web">ROM-browser</string>
+    <string name="rom_browser_web_back">Tilbage</string>
+    <string name="rom_browser_bookmarks">Bogmærker</string>
+    <string name="rom_browser_no_bookmarks">Ingen bogmærker endnu</string>
+    <string name="rom_browser_web_address">HTTPS-hjemmeside</string>
+    <string name="rom_browser_web_go">Åbn</string>
+    <string name="rom_browser_bookmark_add">Gem bogmærke</string>
+    <string name="rom_browser_bookmark_remove">Fjern bogmærke</string>
+    <string name="rom_browser_web_hint">Indtast en lovlig ROM-kilde eller din egen server. Direkte HTTPS-downloads kan importeres; sider med login eller cookies virker ikke nødvendigvis.</string>
+    <string name="rom_browser_web_invalid">Kun gyldige HTTPS-downloadlinks og hjemmesider understøttes.</string>
 </resources>

@@ -21,6 +21,13 @@ class RomCatalogTest {
     }
 
     @Test
+    fun downloadIdentityDoesNotDependOnDisplayTitle() {
+        assertEquals(RomDownloadWork.entryKey(rom), RomDownloadWork.entryKey(rom.copy(title = "Other title")))
+        assertTrue(RomDownloadWork.entryKey(rom) != RomDownloadWork.entryKey(rom.copy(url = "https://example.org/other.gba")))
+        assertTrue(RomDownloadWork.entryKey(rom) != RomDownloadWork.entryKey(rom.copy(sha256 = "a".repeat(64))))
+    }
+
+    @Test
     fun rejectsUnsafeFilenameAndUrls() {
         listOf(
             rom.copy(filename = "../game.gba"),

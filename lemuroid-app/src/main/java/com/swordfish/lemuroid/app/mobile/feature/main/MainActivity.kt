@@ -353,7 +353,12 @@ class MainActivity :
                         )
                     }
                     composable(MainRoute.ROM_BROWSER) {
-                        RomBrowserScreen()
+                        RomBrowserScreen(
+                            database = retrogradeDb,
+                            lifecycle = lifecycle,
+                            busy = mainUIState.operationInProgress,
+                            onPlay = onGameClick,
+                        )
                     }
                     composable(MainRoute.SETTINGS) {
                         SettingsScreen(

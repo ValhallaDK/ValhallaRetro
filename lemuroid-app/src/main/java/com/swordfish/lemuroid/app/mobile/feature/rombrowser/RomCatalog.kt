@@ -98,16 +98,16 @@ internal object RomCatalog {
         }
     }
 
-    fun sources(context: Context): List<String> {
-        val saved = context.getSharedPreferences("rom_browser", Context.MODE_PRIVATE).getString("sources", "[]")
+    fun sources(context: Context, key: String = "sources"): List<String> {
+        val saved = context.getSharedPreferences("rom_browser", Context.MODE_PRIVATE).getString(key, "[]")
         return runCatching {
             val json = JSONArray(saved ?: "[]")
             List(json.length()) { json.getString(it) }
         }.getOrDefault(emptyList())
     }
 
-    fun saveSources(context: Context, sources: List<String>) {
+    fun saveSources(context: Context, sources: List<String>, key: String = "sources") {
         context.getSharedPreferences("rom_browser", Context.MODE_PRIVATE)
-            .edit().putString("sources", JSONArray(sources).toString()).apply()
+            .edit().putString(key, JSONArray(sources).toString()).apply()
     }
 }

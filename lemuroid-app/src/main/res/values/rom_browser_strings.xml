@@ -28,4 +28,22 @@
     <string name="rom_browser_system">Console ID (optional, e.g. gba)</string>
     <string name="rom_browser_license">License or permission</string>
     <string name="rom_browser_continue">Continue</string>
+    <string name="rom_browser_play_now">Play now</string>
+    <string name="rom_browser_save_later">Save for later</string>
+    <string name="rom_browser_pending_play">The game will launch after download and library indexing.</string>
+    <string name="rom_browser_cancel_autoplay">Cancel automatic start</string>
+    <string name="rom_browser_not_recognized">ROM downloaded, but no matching game was indexed. Check the console and file format or scan your library.</string>
+    <string name="rom_browser_already_downloaded">This ROM is already downloaded.</string>
+    <string name="rom_browser_queue_error">Could not start the ROM download.</string>
+    <string name="rom_browser_web">Browse a website</string>
+    <string name="rom_browser_close_web">ROM Browser</string>
+    <string name="rom_browser_web_back">Back</string>
+    <string name="rom_browser_bookmarks">Bookmarks</string>
+    <string name="rom_browser_no_bookmarks">No bookmarks yet</string>
+    <string name="rom_browser_web_address">HTTPS website</string>
+    <string name="rom_browser_web_go">Go</string>
+    <string name="rom_browser_bookmark_add">Save bookmark</string>
+    <string name="rom_browser_bookmark_remove">Remove bookmark</string>
+    <string name="rom_browser_web_hint">Enter an authorized ROM source or your own server. Direct HTTPS file downloads can be imported; sites requiring cookies or sign-in may not work.</string>
+    <string name="rom_browser_web_invalid">Only valid HTTPS download links and websites are supported.</string>
 </resources>

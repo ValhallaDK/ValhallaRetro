@@ -23,21 +23,37 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.lib.library.GameSystem
+import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
+import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
+import com.swordfish.lemuroid.lib.library.db.entity.Game
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
-fun RomBrowserScreen() {
+fun RomBrowserScreen(
+    database: RetrogradeDatabase,
+    lifecycle: Lifecycle,
+    busy: Boolean,
+    onPlay: (Game) -> Unit,
+) {
     val context = LocalContext.current.applicationContext
     val manager = remember(context) { WorkManager.getInstance(context) }
     val downloads by remember(manager) { manager.getWorkInfosByTagFlow(RomDownloadWork.QUEUE) }
@@ -50,8 +66,105 @@ fun RomBrowserScreen() {
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var refresh by remember { mutableStateOf(0) }
-    var pending by remember { mutableStateOf<RomEntry?>(null) }
+    var pending by remember { mutableStateOf<Pair<RomEntry, Boolean>?>(null) }
     var showDirect by remember { mutableStateOf(false) }
+    var directLink by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var showWeb by rememberSaveable { mutableStateOf(false) }
+    var playWorkId by rememberSaveable { mutableStateOf<String?>(null) }
+    var playUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var resumed by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
+    val scope = rememberCoroutineScope()
+    val notRecognized = stringResource(R.string.rom_browser_not_recognized)
+    val alreadyDownloaded = stringResource(R.string.rom_browser_already_downloaded)
+    val queueError = stringResource(R.string.rom_browser_queue_error)
+
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, _ ->
+            resumed = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+
+    val targetWork = downloads.firstOrNull { it.id.toString() == playWorkId }
+    LaunchedEffect(playWorkId, targetWork?.state) {
+        val work = targetWork ?: return@LaunchedEffect
+        if (!work.state.isFinished) return@LaunchedEffect
+        playWorkId = null
+        val uri = work.outputData.getString("romUri")
+        if (work.state == WorkInfo.State.SUCCEEDED && uri != null && work.outputData.getString("error") == null) {
+            playUri = uri
+        } else {
+            message = work.outputData.getString("error") ?: queueError
+        }
+    }
+
+    // Only launch from the resumed browser screen, and only after the actual ROM
+    // has been indexed. Leaving the screen does not start a game in the background.
+    LaunchedEffect(playUri, busy, resumed, showWeb) {
+        val uri = playUri ?: return@LaunchedEffect
+        if (busy || !resumed || showWeb) return@LaunchedEffect
+        repeat(30) {
+            val game = withContext(Dispatchers.IO) { database.gameDao().selectByFileUri(uri) }
+            if (game != null) {
+                if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                    playUri = null
+                    onPlay(game)
+                }
+                return@LaunchedEffect
+            }
+            delay(1000)
+        }
+        playUri = null
+        message = notRecognized
+    }
+
+    fun requestEntry(entry: RomEntry, play: Boolean, confirmed: Boolean = false) {
+        scope.launch {
+            try {
+                val cached = withContext(Dispatchers.IO) {
+                    RomDownloadWork.destinationFor(context, entry).takeIf { it.isFile && it.length() > 0L }
+                        ?.toUri()?.toString()
+                }
+                if (cached != null) {
+                    if (play) {
+                        playWorkId = null
+                        playUri = cached
+                        if (withContext(Dispatchers.IO) { database.gameDao().selectByFileUri(cached) } == null) {
+                            LibraryIndexScheduler.scheduleLibrarySync(context)
+                        }
+                    } else {
+                        message = alreadyDownloaded
+                    }
+                    return@launch
+                }
+                val key = RomDownloadWork.ENTRY_TAG + RomDownloadWork.entryKey(entry)
+                val existing = withContext(Dispatchers.IO) {
+                    manager.getWorkInfosByTag(key).get().firstOrNull { !it.state.isFinished }
+                }
+                if (existing != null) {
+                    if (play) {
+                        playUri = null
+                        playWorkId = existing.id.toString()
+                    }
+                    return@launch
+                }
+                if (!confirmed) {
+                    pending = entry to play
+                    return@launch
+                }
+                val id = RomDownloadWork.enqueue(context, entry)
+                if (play) {
+                    playUri = null
+                    playWorkId = id.toString()
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                message = error.message ?: queueError
+            }
+        }
+    }
 
     LaunchedEffect(selected, refresh) {
         entries = emptyList()
@@ -77,13 +190,30 @@ fun RomBrowserScreen() {
         }
     }
 
-    LazyColumn(
+    if (showWeb) {
+        WebRomBrowser(
+            onClose = { showWeb = false },
+            onDownload = { url, filename ->
+                showWeb = false
+                directLink = url to filename
+                showDirect = true
+            },
+        )
+    } else LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
             Text(stringResource(R.string.rom_browser_title), style = MaterialTheme.typography.headlineMedium)
             Text(stringResource(R.string.rom_browser_legal), style = MaterialTheme.typography.bodyMedium)
+            if (playWorkId != null || playUri != null) {
+                Text(stringResource(R.string.rom_browser_pending_play), color = MaterialTheme.colorScheme.primary)
+                TextButton(onClick = { playWorkId = null; playUri = null }) {
+                    Text(stringResource(R.string.rom_browser_cancel_autoplay))
+                }
+            }
+            message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            Button(onClick = { showWeb = true }) { Text(stringResource(R.string.rom_browser_web)) }
         }
 
         item {
@@ -109,7 +239,7 @@ fun RomBrowserScreen() {
                 }, enabled = sourceInput.isNotBlank()) {
                     Text(stringResource(R.string.rom_browser_add_source))
                 }
-                TextButton(onClick = { showDirect = true }) {
+                TextButton(onClick = { directLink = null; showDirect = true }) {
                     Text(stringResource(R.string.rom_browser_direct))
                 }
             }
@@ -158,6 +288,12 @@ fun RomBrowserScreen() {
                         else -> stringResource(R.string.rom_browser_queued)
                     }
                     Text(status, style = MaterialTheme.typography.bodySmall)
+                    val romUri = work.outputData.getString("romUri")
+                    if (work.state == WorkInfo.State.SUCCEEDED && error == null && romUri != null) {
+                        TextButton(onClick = { playWorkId = null; playUri = romUri }) {
+                            Text(stringResource(R.string.rom_browser_play_now))
+                        }
+                    }
                     if (work.state == WorkInfo.State.RUNNING) {
                         val percent = work.progress.getInt("percent", -1)
                         if (percent >= 0) {
@@ -181,7 +317,6 @@ fun RomBrowserScreen() {
                 singleLine = true,
             )
             if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (!loading && filtered.isEmpty()) {
                 Text(stringResource(if (selected == null) R.string.rom_browser_no_source else R.string.rom_browser_no_results))
             }
@@ -198,24 +333,26 @@ fun RomBrowserScreen() {
                         ?.let { stringResource(it.titleResId) } ?: stringResource(R.string.rom_browser_auto)
                     Text(systemLabel + " • " + entry.license, style = MaterialTheme.typography.bodySmall)
                     Text(entry.filename, style = MaterialTheme.typography.bodySmall)
-                    Button(onClick = { pending = entry }) { Text(stringResource(R.string.rom_browser_download)) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { requestEntry(entry, true) }) { Text(stringResource(R.string.rom_browser_play_now)) }
+                        TextButton(onClick = { requestEntry(entry, false) }) { Text(stringResource(R.string.rom_browser_save_later)) }
+                    }
                 }
             }
         }
         item { Text(" ", modifier = Modifier.padding(bottom = 16.dp)) }
     }
 
-    pending?.let { entry ->
+    pending?.let { (entry, play) ->
         AlertDialog(
             onDismissRequest = { pending = null },
             title = { Text(entry.title) },
             text = { Text(stringResource(R.string.rom_browser_confirm, entry.license)) },
             confirmButton = {
                 Button(onClick = {
-                    runCatching { RomDownloadWork.enqueue(context, entry) }
-                        .onFailure { message = it.message }
                     pending = null
-                }) { Text(stringResource(R.string.rom_browser_download)) }
+                    requestEntry(entry, play, confirmed = true)
+                }) { Text(stringResource(if (play) R.string.rom_browser_play_now else R.string.rom_browser_save_later)) }
             },
             dismissButton = { TextButton(onClick = { pending = null }) { Text(stringResource(R.string.rom_browser_cancel)) } },
         )
@@ -223,19 +360,31 @@ fun RomBrowserScreen() {
 
     if (showDirect) {
         DirectRomDialog(
-            onDismiss = { showDirect = false },
-            onEntry = { entry -> showDirect = false; pending = entry },
+            initialUrl = directLink?.first.orEmpty(),
+            initialFilename = directLink?.second.orEmpty(),
+            onDismiss = { showDirect = false; directLink = null },
+            onEntry = { entry, play -> showDirect = false; directLink = null; requestEntry(entry, play) },
         )
     }
 }
 
 @Composable
-private fun DirectRomDialog(onDismiss: () -> Unit, onEntry: (RomEntry) -> Unit) {
-    var url by remember { mutableStateOf("") }
-    var filename by remember { mutableStateOf("") }
+private fun DirectRomDialog(
+    initialUrl: String,
+    initialFilename: String,
+    onDismiss: () -> Unit,
+    onEntry: (RomEntry, Boolean) -> Unit,
+) {
+    var url by remember { mutableStateOf(initialUrl) }
+    var filename by remember { mutableStateOf(initialFilename) }
     var console by remember { mutableStateOf("") }
     var license by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    fun submit(play: Boolean) {
+        runCatching {
+            RomCatalog.validate(RomEntry(filename.substringBeforeLast('.'), url, filename, license, console))
+        }.onSuccess { onEntry(it, play) }.onFailure { error = it.message }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.rom_browser_direct)) },
@@ -249,12 +398,13 @@ private fun DirectRomDialog(onDismiss: () -> Unit, onEntry: (RomEntry) -> Unit) 
             }
         },
         confirmButton = {
-            Button(onClick = {
-                runCatching {
-                    RomCatalog.validate(RomEntry(filename.substringBeforeLast('.'), url, filename, license, console))
-                }.onSuccess(onEntry).onFailure { error = it.message }
-            }) { Text(stringResource(R.string.rom_browser_continue)) }
+            Button(onClick = { submit(true) }) { Text(stringResource(R.string.rom_browser_play_now)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.rom_browser_cancel)) } },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { submit(false) }) { Text(stringResource(R.string.rom_browser_save_later)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.rom_browser_cancel)) }
+            }
+        },
     )
 }

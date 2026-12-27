@@ -7,6 +7,7 @@ import android.content.Context
 import android.os.Build
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
+import androidx.core.net.toUri
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -27,6 +28,7 @@ import okhttp3.Request
 import java.io.File
 import java.security.MessageDigest
 import java.util.Locale
+import java.util.UUID
 import java.util.zip.ZipFile
 import kotlin.coroutines.coroutineContext
 
@@ -45,9 +47,13 @@ class RomDownloadWork(context: Context, params: WorkerParameters) : CoroutineWor
                 ),
             )
             val ext = entry.filename.substringAfterLast('.').lowercase(Locale.ROOT)
-            val system = entry.system.ifEmpty { GameSystem.findByUniqueFileExtension(ext)?.id?.dbname ?: "auto" }
-            val root = DirectoriesManager(applicationContext).getDownloadedRomsDirectory()
-            val directory = File(root, system).apply { mkdirs() }
+            val destination = destinationFor(applicationContext, entry)
+            val directory = checkNotNull(destination.parentFile).apply { mkdirs() }
+            if (destination.isFile && destination.length() > 0L) {
+                LibraryIndexScheduler.scheduleLibrarySync(applicationContext)
+                return@withContext Result.success(workDataOf("imported" to true, "romUri" to destination.toUri().toString()))
+            }
+            check(directory.usableSpace > RESERVED_BYTES) { "Not enough storage" }
             val partial = File(directory, ".$id.part")
             temporary = partial
             setForeground(createSyncForegroundInfo(NOTIFICATION_ID, notification(entry.title, -1)))
@@ -61,6 +67,7 @@ class RomDownloadWork(context: Context, params: WorkerParameters) : CoroutineWor
                 }
                 val total = body.contentLength()
                 check(total <= MAX_BYTES) { "ROM exceeds 4 GiB limit" }
+                check(total <= 0 || total <= directory.usableSpace - RESERVED_BYTES) { "Not enough storage" }
                 var count = 0L
                 var lastUpdate = 0L
                 body.byteStream().use { input ->
@@ -91,10 +98,10 @@ class RomDownloadWork(context: Context, params: WorkerParameters) : CoroutineWor
             if (ext == "zip") validateZip(partial)
             coroutineContext.ensureActive()
             // Never replace an existing game or expose a partial file to the scanner.
-            val destination = uniqueDestination(directory, entry.filename)
+            check(!destination.exists()) { "Destination already exists" }
             check(partial.renameTo(destination)) { "Could not move ROM into library" }
             LibraryIndexScheduler.scheduleLibrarySync(applicationContext)
-            Result.success(workDataOf("imported" to true, "savedFilename" to destination.name))
+            Result.success(workDataOf("imported" to true, "romUri" to destination.toUri().toString()))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -122,18 +129,6 @@ class RomDownloadWork(context: Context, params: WorkerParameters) : CoroutineWor
         }
     }
 
-    private fun uniqueDestination(parent: File, name: String): File {
-        var candidate = File(parent, name)
-        var suffix = 1
-        val stem = name.substringBeforeLast('.')
-        val extension = name.substringAfterLast('.')
-        while (candidate.exists()) {
-            candidate = File(parent, "$stem ($suffix).$extension")
-            suffix++
-        }
-        return candidate
-    }
-
     private fun notification(title: String, percent: Int): android.app.Notification {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             applicationContext.getSystemService(NotificationManager::class.java)
@@ -156,8 +151,26 @@ class RomDownloadWork(context: Context, params: WorkerParameters) : CoroutineWor
         private const val NOTIFICATION_ID = 42157
         private const val MAX_BYTES = 4L * 1024 * 1024 * 1024
         private const val MAX_EXPANDED_BYTES = 8L * 1024 * 1024 * 1024
+        private const val RESERVED_BYTES = 64L * 1024 * 1024
+        const val ENTRY_TAG = "rom-entry:"
 
-        internal fun enqueue(context: Context, entry: RomEntry) {
+        // Stable identity lets the same catalog entry be played again without another download.
+        internal fun entryKey(entry: RomEntry): String {
+            val rom = RomCatalog.validate(entry)
+            val data = listOf(rom.url, rom.filename, rom.system, rom.sha256).joinToString("\u0000")
+            return MessageDigest.getInstance("SHA-256").digest(data.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        }
+
+        internal fun destinationFor(context: Context, entry: RomEntry): File {
+            val rom = RomCatalog.validate(entry)
+            val ext = rom.filename.substringAfterLast('.').lowercase(Locale.ROOT)
+            val system = rom.system.ifEmpty { GameSystem.findByUniqueFileExtension(ext)?.id?.dbname ?: "auto" }
+            val root = DirectoriesManager(context).getDownloadedRomsDirectory()
+            return File(File(File(root, system), entryKey(rom)), rom.filename)
+        }
+
+        internal fun enqueue(context: Context, entry: RomEntry): UUID {
             val rom = RomCatalog.validate(entry)
             val request = OneTimeWorkRequestBuilder<RomDownloadWork>()
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
@@ -171,8 +184,10 @@ class RomDownloadWork(context: Context, params: WorkerParameters) : CoroutineWor
                 ))
                 .addTag(QUEUE)
                 .addTag(TITLE_TAG + rom.title)
+                .addTag(ENTRY_TAG + entryKey(rom))
                 .build()
             WorkManager.getInstance(context).beginUniqueWork(QUEUE, ExistingWorkPolicy.APPEND_OR_REPLACE, request).enqueue()
+            return request.id
         }
     }
 }
