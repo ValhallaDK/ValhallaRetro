@@ -1,3 +1,9 @@
+# ValhallaRetro
+
+Android retro-gaming fork with an integrated ROM browser and download queue. See [ValhallaRetro documentation](VALHALLARETRO.md) for catalog setup and APK builds.
+
+Original project and attribution below.
+
 # Lemuroid
 
 [<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"

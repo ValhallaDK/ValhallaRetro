@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rom_browser_title">ROM Browser</string>
+    <string name="rom_browser_legal">Add homebrew, public-domain or otherwise authorized ROM catalogs. No commercial games are included.</string>
+    <string name="rom_browser_sources">ROM sources</string>
+    <string name="rom_browser_source_url">HTTPS catalog URL (JSON)</string>
+    <string name="rom_browser_add_source">Add source</string>
+    <string name="rom_browser_direct">Direct ROM link</string>
+    <string name="rom_browser_refresh">Refresh</string>
+    <string name="rom_browser_open">Open catalog</string>
+    <string name="rom_browser_remove">Remove</string>
+    <string name="rom_browser_downloads">Download queue</string>
+    <string name="rom_browser_queue_empty">No downloads yet</string>
+    <string name="rom_browser_failed">Download failed: %1$s</string>
+    <string name="rom_browser_import_scheduled">Downloaded · library scan scheduled</string>
+    <string name="rom_browser_downloading">Downloading</string>
+    <string name="rom_browser_cancelled">Cancelled</string>
+    <string name="rom_browser_queued">Queued / waiting for network</string>
+    <string name="rom_browser_catalog">Game catalog</string>
+    <string name="rom_browser_search">Search by title or console</string>
+    <string name="rom_browser_no_source">Add an authorized catalog or direct link to get started.</string>
+    <string name="rom_browser_no_results">No matching games.</string>
+    <string name="rom_browser_auto">Auto-detect console</string>
+    <string name="rom_browser_download">Download</string>
+    <string name="rom_browser_confirm">Distribution rights: %1$s. Only continue if you have permission to download this file.</string>
+    <string name="rom_browser_cancel">Cancel</string>
+    <string name="rom_browser_filename">Filename (e.g. game.gba)</string>
+    <string name="rom_browser_system">Console ID (optional, e.g. gba)</string>
+    <string name="rom_browser_license">License or permission</string>
+    <string name="rom_browser_continue">Continue</string>
+</resources>

@@ -38,9 +38,9 @@ class BaselineProfileGenerator {
 
     @Test
     fun generate() {
-        // This example works only with the variant with application id `com.swordfish.lemuroid`."
+        // This example works only with the variant with application id `dk.valhalla.retro`."
         rule.collect(
-            packageName = "com.swordfish.lemuroid",
+            packageName = "dk.valhalla.retro",
             // See: https://d.android.com/topic/performance/baselineprofiles/dex-layout-optimizations
             includeInStartupProfile = true,
         ) {

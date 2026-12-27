@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rom_browser_title">ROM-browser</string>
+    <string name="rom_browser_legal">Tilføj homebrew, public domain eller andre lovligt distribuerede ROM-kataloger. Ingen kommercielle spil medfølger.</string>
+    <string name="rom_browser_sources">ROM-kilder</string>
+    <string name="rom_browser_source_url">HTTPS-katalogadresse (JSON)</string>
+    <string name="rom_browser_add_source">Tilføj kilde</string>
+    <string name="rom_browser_direct">Direkte ROM-link</string>
+    <string name="rom_browser_refresh">Opdater</string>
+    <string name="rom_browser_open">Åbn katalog</string>
+    <string name="rom_browser_remove">Fjern</string>
+    <string name="rom_browser_downloads">Downloadkø</string>
+    <string name="rom_browser_queue_empty">Ingen downloads endnu</string>
+    <string name="rom_browser_failed">Download mislykkedes: %1$s</string>
+    <string name="rom_browser_import_scheduled">Downloadet · biblioteksscanning planlagt</string>
+    <string name="rom_browser_downloading">Downloader</string>
+    <string name="rom_browser_cancelled">Annulleret</string>
+    <string name="rom_browser_queued">I kø / afventer netværk</string>
+    <string name="rom_browser_catalog">Spilkatalog</string>
+    <string name="rom_browser_search">Søg efter titel eller konsol</string>
+    <string name="rom_browser_no_source">Tilføj et lovligt katalog eller et direkte link.</string>
+    <string name="rom_browser_no_results">Ingen matchende spil.</string>
+    <string name="rom_browser_auto">Automatisk konsolgenkendelse</string>
+    <string name="rom_browser_download">Download</string>
+    <string name="rom_browser_confirm">Distributionsrettigheder: %1$s. Fortsæt kun, hvis du har tilladelse til at downloade filen.</string>
+    <string name="rom_browser_cancel">Annuller</string>
+    <string name="rom_browser_filename">Filnavn (fx spil.gba)</string>
+    <string name="rom_browser_system">Konsol-ID (valgfrit, fx gba)</string>
+    <string name="rom_browser_license">Licens eller tilladelse</string>
+    <string name="rom_browser_continue">Fortsæt</string>
+</resources>

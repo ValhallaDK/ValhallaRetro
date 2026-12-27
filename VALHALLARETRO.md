@@ -1,0 +1,64 @@
+# ValhallaRetro
+
+ValhallaRetro is a GPL-3.0 fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid).
+The upstream COPYING and contributor attribution are retained. The app ID is
+`dk.valhalla.retro` (`dk.valhalla.retro.debug` for the debug build), allowing
+installation alongside Lemuroid. Existing Libretro cores and emulator features
+are retained.
+
+## ROM Browser (Android mobile)
+
+Open the cloud download icon in the navigation bar. Add an HTTPS URL for a
+catalog you own or that distributes legally licensed homebrew/public-domain ROMs.
+There are no bundled sources or commercial ROMs. You can also enter a direct URL,
+filename, optional console ID, and the applicable license/permission.
+
+Catalogs are UTF-8 JSON, maximum 2 MiB / 5,000 entries. Example (illustrative
+placeholder URL; not a downloadable game):
+
+```json
+{
+  "roms": [
+    {
+      "title": "My licensed homebrew demo",
+      "filename": "demo.gba",
+      "url": "https://example.org/homebrew/demo.gba",
+      "system": "gba",
+      "license": "CC0-1.0"
+    }
+  ]
+}
+```
+
+Relative ROM URLs are resolved against the catalog URL. Optional fields are
+`system` (omit for detection) and `sha256` (64 hex digits, recommended for
+integrity). Source URLs and files must use HTTPS. Example system IDs: nes,
+snes, gb, gbc, gba, n64, nds, md, sms, psx, psp. The license claim is furnished
+by the source, not independently verified, and you must confirm permission
+before downloading.
+
+Downloads enter a persistent serial WorkManager queue, wait for a network,
+display progress, and are stored in the application's own downloaded-roms
+directory without overwriting existing games. Partial files are hidden from
+the scanner. ZIP entry names and expanded sizes are checked; the existing
+Lemuroid scanner handles supported single-ROM archives. The limit is 4 GiB
+per download and 8 GiB expanded ZIP size. Multi-file disc sets, RAR/7z and
+arbitrary HTML directory indexes are not provided in this first version.
+Automatic metadata detection and library indexing reuse the upstream scanner.
+Unsupported/unrecognized homebrew may need a console hint or manual correction.
+The ROM browser is currently mobile-only; existing TV features remain intact.
+
+## APK
+
+Open the Actions tab → ValhallaRetro APK → Run workflow (or push to master).
+The workflow builds the free/dynamic debug variant with JDK 17, the upstream
+Android SDK version, and recursively checked-out core submodule. The
+ValhallaRetro-debug artifact contains the installable debug APK when the
+workflow succeeds. Release signing is not configured in this fork.
+
+Local commands:
+
+```sh
+git submodule update --init --recursive
+./gradlew :lemuroid-app:testFreeDynamicDebugUnitTest :lemuroid-app:assembleFreeDynamicDebug
+```

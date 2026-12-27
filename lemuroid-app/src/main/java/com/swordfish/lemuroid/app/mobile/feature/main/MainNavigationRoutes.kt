@@ -6,6 +6,8 @@ import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -106,6 +108,10 @@ enum class MainRoute(
         parent = HOME,
         arguments = listOf(navArgument("game") { type = NavType.StringType }),
     ),
+    ROM_BROWSER(
+        route = "rom-browser",
+        titleId = R.string.rom_browser_title,
+    ),
     SETTINGS(
         route = "settings/home",
         titleId = R.string.title_settings,
@@ -156,5 +162,6 @@ enum class MainNavigationRoutes(
     FAVORITES(MainRoute.FAVORITES, R.string.favorites, Icons.Filled.Favorite, Icons.Filled.FavoriteBorder),
     SYSTEMS(MainRoute.SYSTEMS, R.string.title_systems, Icons.Filled.VideogameAsset, Icons.Outlined.VideogameAsset),
     SEARCH(MainRoute.SEARCH, R.string.title_search, Icons.Filled.Search, Icons.Outlined.Search),
+    ROM_BROWSER(MainRoute.ROM_BROWSER, R.string.rom_browser_title, Icons.Filled.CloudDownload, Icons.Outlined.CloudDownload),
     SETTINGS(MainRoute.SETTINGS, R.string.title_settings, Icons.Filled.Settings, Icons.Outlined.Settings),
 }

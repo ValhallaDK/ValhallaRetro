@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.swordfish.lemuroid.app.mobile.feature.rombrowser
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RomCatalogTest {
+    private val rom = RomEntry(
+        "Homebrew demo", "https://example.org/demo.gba", "demo.gba", "CC0-1.0", "gba",
+    )
+
+    @Test
+    fun acceptsValidRom() {
+        assertEquals(rom, RomCatalog.validate(rom))
+    }
+
+    @Test
+    fun acceptsAutoDetection() {
+        assertEquals("", RomCatalog.validate(rom.copy(system = "")).system)
+    }
+
+    @Test
+    fun rejectsUnsafeFilenameAndUrls() {
+        listOf(
+            rom.copy(filename = "../game.gba"),
+            rom.copy(filename = "folder\\game.gba"),
+            rom.copy(filename = "game.apk"),
+            rom.copy(url = "http://example.org/demo.gba"),
+            rom.copy(url = "file:///data/local/tmp/demo.gba"),
+            rom.copy(url = "https://user:pass@example.org/demo.gba"),
+            rom.copy(system = "unknown"),
+            rom.copy(system = "nes"),
+            rom.copy(license = ""),
+            rom.copy(sha256 = "bad"),
+        ).forEach { invalid ->
+            assertTrue(runCatching { RomCatalog.validate(invalid) }.isFailure)
+        }
+    }
+}

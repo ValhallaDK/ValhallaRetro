@@ -37,6 +37,11 @@ class DirectoriesManager(
             mkdirs()
         }
 
+    fun getDownloadedRomsDirectory(): File =
+        File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "downloaded-roms").apply {
+            mkdirs()
+        }
+
     fun getInternalRomsDirectory(): File =
         File(appContext.getExternalFilesDir(null), "roms").apply {
             mkdirs()

@@ -55,7 +55,16 @@ class LocalStorageProvider(
     override val enabledByDefault = true
 
     override fun listBaseStorageFiles(): Flow<List<BaseStorageFile>> =
-        walkDirectory(getExternalFolder() ?: directoriesManager.getInternalRomsDirectory())
+        flow {
+            val root = getExternalFolder() ?: directoriesManager.getInternalRomsDirectory()
+            val downloaded = directoriesManager.getDownloadedRomsDirectory()
+            walkDirectory(root).collect { emit(it) }
+            // Avoid walking the same files twice if a legacy directory contains downloaded ROMs.
+            if (downloaded.canonicalPath != root.canonicalPath &&
+                !downloaded.canonicalPath.startsWith(root.canonicalPath.trimEnd(File.separatorChar) + File.separator)) {
+                walkDirectory(downloaded).collect { emit(it) }
+            }
+        }
 
     override fun getStorageFile(baseStorageFile: BaseStorageFile): StorageFile? =
         DocumentFileParser.parseDocumentFile(context, baseStorageFile)

@@ -51,6 +51,7 @@ import com.swordfish.lemuroid.app.mobile.feature.games.GamesScreen
 import com.swordfish.lemuroid.app.mobile.feature.games.GamesViewModel
 import com.swordfish.lemuroid.app.mobile.feature.home.HomeScreen
 import com.swordfish.lemuroid.app.mobile.feature.home.HomeViewModel
+import com.swordfish.lemuroid.app.mobile.feature.rombrowser.RomBrowserScreen
 import com.swordfish.lemuroid.app.mobile.feature.search.SearchScreen
 import com.swordfish.lemuroid.app.mobile.feature.search.SearchViewModel
 import com.swordfish.lemuroid.app.mobile.feature.settings.advanced.AdvancedSettingsScreen
@@ -350,6 +351,9 @@ class MainActivity :
                             onGameFavoriteToggle = onGameFavoriteToggle,
                             navController = navController,
                         )
+                    }
+                    composable(MainRoute.ROM_BROWSER) {
+                        RomBrowserScreen()
                     }
                     composable(MainRoute.SETTINGS) {
                         SettingsScreen(
