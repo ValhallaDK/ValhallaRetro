@@ -72,9 +72,14 @@ fun RomBrowserScreen(
     val manager = remember(context) { WorkManager.getInstance(context) }
     val downloads by remember(manager) { manager.getWorkInfosByTagFlow(RomDownloadWork.QUEUE) }
         .collectAsState(initial = emptyList())
-    var sources by remember { mutableStateOf(RomCatalog.sources(context)) }
+    var sources by remember { mutableStateOf(RomCatalog.configuredSources(context)) }
     var selected by remember { mutableStateOf(sources.firstOrNull()) }
-    var sourceInput by remember { mutableStateOf("") }
+    var sourceInput by rememberSaveable { mutableStateOf("") }
+    var editingSourceUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    var sourceName by rememberSaveable { mutableStateOf("") }
+    var sourcePermission by rememberSaveable { mutableStateOf("") }
+    var addingSource by remember { mutableStateOf(false) }
+    var sourceError by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var entries by remember { mutableStateOf(emptyList<RomEntry>()) }
     var loading by remember { mutableStateOf(false) }
@@ -93,6 +98,7 @@ fun RomBrowserScreen(
     val notRecognized = stringResource(R.string.rom_browser_not_recognized)
     val alreadyDownloaded = stringResource(R.string.rom_browser_already_downloaded)
     val queueError = stringResource(R.string.rom_browser_queue_error)
+    val sourceSetupError = stringResource(R.string.rom_store_source_setup_error)
 
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, _ ->
@@ -186,6 +192,7 @@ fun RomBrowserScreen(
         entries = emptyList()
         consoleFilter = "*"
         message = null
+        loading = false
         val source = selected ?: return@LaunchedEffect
         loading = true
         try {
@@ -219,6 +226,17 @@ fun RomBrowserScreen(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.rom_browser_title), style = MaterialTheme.typography.headlineMedium)
                 Text(stringResource(R.string.rom_browser_legal), style = MaterialTheme.typography.bodyMedium)
+                if (sources.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        rowItems(sources, key = { it.url }) { source ->
+                            FilterChip(
+                                selected = selected == source,
+                                onClick = { selected = source; showSources = false },
+                                label = { Text(source.name) },
+                            )
+                        }
+                    }
+                }
                 if (playWorkId != null || playUri != null) {
                     Text(stringResource(R.string.rom_browser_pending_play), color = MaterialTheme.colorScheme.primary)
                     TextButton(onClick = { playWorkId = null; playUri = null }) {
@@ -247,19 +265,49 @@ fun RomBrowserScreen(
                     label = { Text(stringResource(R.string.rom_browser_source_url)) },
                     singleLine = true,
                 )
+                Text(stringResource(R.string.rom_store_source_help), style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(
+                    value = sourceName,
+                    onValueChange = { sourceName = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.rom_store_source_name)) },
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = sourcePermission,
+                    onValueChange = { sourcePermission = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.rom_store_source_permission)) },
+                    singleLine = true,
+                )
+                if (addingSource) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                sourceError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
-                        runCatching { RomCatalog.validUrl(sourceInput) }
-                            .onSuccess { url ->
-                                sources = (sources + url).distinct()
-                                RomCatalog.saveSources(context, sources)
-                                selected = url
+                        scope.launch {
+                            addingSource = true
+                            sourceError = null
+                            try {
+                                val candidate = RomCatalog.newSource(sourceInput, sourceName, sourcePermission)
+                                withContext(Dispatchers.IO) { RomCatalog.read(candidate) }
+                                sources = sources.filterNot { it.url == candidate.url || it.url == editingSourceUrl } + candidate
+                                RomCatalog.saveConfiguredSources(context, sources)
+                                selected = candidate
                                 sourceInput = ""
+                                editingSourceUrl = null
+                                sourceName = ""
+                                sourcePermission = ""
                                 refresh++
                                 showSources = false
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                sourceError = sourceSetupError + "\n" + (error.message ?: "")
+                            } finally {
+                                addingSource = false
                             }
-                            .onFailure { message = it.message }
-                    }, enabled = sourceInput.isNotBlank()) {
+                        }
+                    }, enabled = sourceInput.isNotBlank() && !addingSource) {
                         Text(stringResource(R.string.rom_browser_add_source))
                     }
                     TextButton(onClick = { directLink = null; showDirect = true }) {
@@ -269,17 +317,27 @@ fun RomBrowserScreen(
             }
         }
 
-        if (showSources) items(sources, key = { "source:" + it }, span = { GridItemSpan(maxLineSpan) }) { source ->
+        if (showSources) items(sources, key = { "source:" + it.url }, span = { GridItemSpan(maxLineSpan) }) { source ->
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(10.dp)) {
-                    Text(source, style = MaterialTheme.typography.bodySmall)
+                    Text(source.name, style = MaterialTheme.typography.titleMedium)
+                    Text(source.url, style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { selected = source; refresh++; showSources = false }) {
                             Text(stringResource(if (source == selected) R.string.rom_browser_refresh else R.string.rom_browser_open))
                         }
                         TextButton(onClick = {
+                            editingSourceUrl = source.url
+                            sourceInput = source.url
+                            sourceName = source.name
+                            sourcePermission = source.permission
+                            sourceError = null
+                        }, enabled = !addingSource) {
+                            Text(stringResource(R.string.rom_store_source_edit))
+                        }
+                        TextButton(onClick = {
                             sources = sources - source
-                            RomCatalog.saveSources(context, sources)
+                            RomCatalog.saveConfiguredSources(context, sources)
                             if (selected == source) selected = sources.firstOrNull()
                         }) {
                             Text(stringResource(R.string.rom_browser_remove))

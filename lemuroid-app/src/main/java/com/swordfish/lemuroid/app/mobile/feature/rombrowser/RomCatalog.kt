@@ -2,8 +2,11 @@
 package com.swordfish.lemuroid.app.mobile.feature.rombrowser
 
 import android.content.Context
+import android.text.Html
+import android.text.style.URLSpan
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemID
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -21,6 +24,12 @@ internal data class RomEntry(
     val sha256: String = "",
     val coverUrl: String = "",
     val description: String = "",
+)
+
+internal data class RomSource(
+    val url: String,
+    val name: String,
+    val permission: String = "",
 )
 
 internal object RomCatalog {
@@ -64,8 +73,8 @@ internal object RomCatalog {
         return entry.copy(url = validUrl(entry.url), filename = filename, system = system, sha256 = hash, coverUrl = cover)
     }
 
-    fun read(source: String): List<RomEntry> {
-        val url = validUrl(source)
+    fun read(source: RomSource): List<RomEntry> {
+        val url = validUrl(source.url)
         client.newCall(Request.Builder().url(url).build()).execute().use { response ->
             check(response.isSuccessful) { "HTTP ${response.code}" }
             check(response.request.url.isHttps) { "Insecure redirect" }
@@ -81,7 +90,16 @@ internal object RomCatalog {
                 }
                 output.toByteArray()
             }
-            val root = JSONObject(String(bytes, Charsets.UTF_8))
+            val contents = String(bytes, Charsets.UTF_8).trimStart('\uFEFF', ' ', '\r', '\n', '\t')
+            if (contents.startsWith("<")) {
+                require(source.permission.isNotBlank()) { "A distribution license or permission is required for file indexes" }
+                val html = Html.fromHtml(contents, Html.FROM_HTML_MODE_LEGACY)
+                val links = html.getSpans(0, html.length, URLSpan::class.java).asSequence().map { it.url }
+                val entries = directIndexEntries(response.request.url, links, source.permission)
+                require(entries.isNotEmpty()) { "No direct supported ROM file links found. Use an authorized JSON catalog or a direct file index." }
+                return entries
+            }
+            val root = JSONObject(contents)
             val items = root.getJSONArray("roms")
             require(items.length() <= MAX_ENTRIES) { "Too many catalog entries" }
             return List(items.length()) { index ->
@@ -103,6 +121,49 @@ internal object RomCatalog {
                 )
             }
         }
+    }
+
+    // Only direct file links on the supplied page, no crawling, scripts, cookies,
+    // intermediary download pages, or host-specific extraction.
+    internal fun directIndexEntries(base: HttpUrl, links: Sequence<String>, permission: String): List<RomEntry> {
+        require(permission.isNotBlank() && permission.length <= 160)
+        return links.take(MAX_ENTRIES * 2).mapNotNull { link ->
+            runCatching {
+                val url = base.resolve(link)?.newBuilder()?.fragment(null)?.build() ?: error("Invalid link")
+                require(url.host == base.host && url.port == base.port)
+                val filename = url.pathSegments.last()
+                val title = filename.substringBeforeLast('.').replace('_', ' ').take(150)
+                validate(RomEntry(title, url.toString(), filename, permission, ""))
+            }.getOrNull()
+        }.distinctBy { it.url }.take(MAX_ENTRIES).toList()
+    }
+
+    fun newSource(url: String, name: String, permission: String): RomSource {
+        val normalized = validUrl(url)
+        val label = name.trim().ifEmpty { normalized.toHttpUrlOrNull()!!.host }
+        require(label.length <= 80 && permission.trim().length <= 160)
+        return RomSource(normalized, label, permission.trim())
+    }
+
+    fun configuredSources(context: Context): List<RomSource> {
+        val saved = context.getSharedPreferences("rom_browser", Context.MODE_PRIVATE).getString("configured_sources", null)
+        if (saved == null) return sources(context).mapNotNull { runCatching { newSource(it, "", "") }.getOrNull() }
+        return runCatching {
+            val json = JSONArray(saved)
+            List(json.length()) { index ->
+                val item = json.getJSONObject(index)
+                newSource(item.getString("url"), item.optString("name"), item.optString("permission"))
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun saveConfiguredSources(context: Context, sources: List<RomSource>) {
+        val json = JSONArray()
+        sources.forEach { source ->
+            json.put(JSONObject().put("url", source.url).put("name", source.name).put("permission", source.permission))
+        }
+        context.getSharedPreferences("rom_browser", Context.MODE_PRIVATE).edit()
+            .putString("configured_sources", json.toString()).apply()
     }
 
     fun systemFor(entry: RomEntry): String =

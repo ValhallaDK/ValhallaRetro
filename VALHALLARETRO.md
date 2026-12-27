@@ -8,8 +8,18 @@ are retained.
 
 ## ROM Store (Android mobile)
 
-Open the cloud download icon in the navigation bar. Add an HTTPS URL for a
-catalog you own or that distributes legally licensed homebrew/public-domain ROMs.
+Open the cloud download icon in the navigation bar. Choose ROM sources, paste
+an HTTPS catalog URL and optionally enter a friendly name. Tap Test and save.
+Sources are fetched only after user configuration, tested before saving, and
+persist locally across app restarts. Saved sources appear as selectable tabs
+and can be edited or removed. Existing JSON sources are migrated automatically.
+
+A source can be an authorized JSON catalog or a simple HTML page listing
+direct, same-host HTTPS ROM file links, with the applicable license/permission
+entered by the user for HTML sources. The app does not execute page scripts,
+crawl linked pages, handle login, extract intermediate download URLs, or
+bypass restrictions. A website offering only game detail or download pages
+will not work unless it provides a supported authorized feed.
 There are no bundled sources or commercial ROMs. You can also enter a direct URL,
 filename, optional console ID, and the applicable license/permission.
 
@@ -56,8 +66,7 @@ directory without overwriting existing games. An entry-specific stable path avoi
 repeat downloads; a free-space check reserves 64 MiB. Partial files are hidden from
 the scanner. ZIP entry names and expanded sizes are checked; the existing
 Lemuroid scanner handles supported single-ROM archives. The limit is 4 GiB
-per download and 8 GiB expanded ZIP size. Multi-file disc sets, RAR/7z and
-arbitrary HTML directory indexes are not provided in this first version.
+per download and 8 GiB expanded ZIP size. Multi-file disc sets, RAR/7z and nested or scripted HTML indexes are not supported.
 Automatic metadata detection and library indexing reuse the upstream scanner.
 Unsupported/unrecognized homebrew may need a console hint or manual correction.
 The ROM browser is currently mobile-only; existing TV features remain intact.
@@ -65,7 +74,7 @@ The ROM browser is currently mobile-only; existing TV features remain intact.
 ## APK
 
 Open the Actions tab → ValhallaRetro APK → Run workflow (or push to master).
-The workflow builds the free/dynamic debug variant with JDK 17, the Android SDK 36 (matching the target SDK), and recursively checked-out core submodule. The
+The workflow builds the free/dynamic debug variant with JDK 17, the Android SDK 37 (required by upstream Compose; target SDK remains 36), and recursively checked-out core submodule. The
 ValhallaRetro-debug artifact contains the installable debug APK when the
 workflow succeeds. Release signing is not configured in this fork.
 

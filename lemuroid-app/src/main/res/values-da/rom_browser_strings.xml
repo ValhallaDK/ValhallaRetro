@@ -3,8 +3,8 @@
     <string name="rom_browser_title">ROM-butik</string>
     <string name="rom_browser_legal">Tilføj homebrew, public domain eller andre lovligt distribuerede ROM-kataloger. Ingen kommercielle spil medfølger.</string>
     <string name="rom_browser_sources">ROM-kilder</string>
-    <string name="rom_browser_source_url">HTTPS-katalogadresse (JSON)</string>
-    <string name="rom_browser_add_source">Tilføj kilde</string>
+    <string name="rom_browser_source_url">HTTPS-hjemmeside eller katalogadresse</string>
+    <string name="rom_browser_add_source">Test og gem</string>
     <string name="rom_browser_direct">Direkte ROM-link</string>
     <string name="rom_browser_refresh">Opdater</string>
     <string name="rom_browser_open">Åbn katalog</string>
@@ -49,4 +49,9 @@
     <string name="rom_store_all">Alle konsoller</string>
     <string name="rom_store_results">%1$d spil</string>
     <string name="rom_store_download_count">Downloads (%1$d)</string>
+    <string name="rom_store_source_name">Kildenavn (valgfrit)</string>
+    <string name="rom_store_source_permission">Licens eller tilladelse til filoversigt</string>
+    <string name="rom_store_source_help">Indsæt et lovligt JSON-katalog eller en side med direkte ROM-filer. Ved filoversigter indtastes licens eller tilladelse. Login og mellemsider understøttes ikke.</string>
+    <string name="rom_store_source_setup_error">Kilden kunne ikke gemmes. Tjek adressen, tilladelsen og om siden tilbyder direkte ROM-filer eller et understøttet katalog.</string>
+    <string name="rom_store_source_edit">Rediger</string>
 </resources>

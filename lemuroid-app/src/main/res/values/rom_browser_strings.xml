@@ -3,8 +3,8 @@
     <string name="rom_browser_title">ROM Store</string>
     <string name="rom_browser_legal">Add homebrew, public-domain or otherwise authorized ROM catalogs. No commercial games are included.</string>
     <string name="rom_browser_sources">ROM sources</string>
-    <string name="rom_browser_source_url">HTTPS catalog URL (JSON)</string>
-    <string name="rom_browser_add_source">Add source</string>
+    <string name="rom_browser_source_url">HTTPS website or catalog URL</string>
+    <string name="rom_browser_add_source">Test and save</string>
     <string name="rom_browser_direct">Direct ROM link</string>
     <string name="rom_browser_refresh">Refresh</string>
     <string name="rom_browser_open">Open catalog</string>
@@ -49,4 +49,9 @@
     <string name="rom_store_all">All consoles</string>
     <string name="rom_store_results">%1$d games</string>
     <string name="rom_store_download_count">Downloads (%1$d)</string>
+    <string name="rom_store_source_name">Source name (optional)</string>
+    <string name="rom_store_source_permission">File index license or permission</string>
+    <string name="rom_store_source_help">Paste an authorized JSON catalog or a page with direct ROM files. For file indexes, enter the applicable license or permission. No sign-in or intermediate download pages.</string>
+    <string name="rom_store_source_setup_error">Could not save this source. Check the URL, permission and whether it provides direct ROM files or a supported catalog.</string>
+    <string name="rom_store_source_edit">Edit</string>
 </resources>
