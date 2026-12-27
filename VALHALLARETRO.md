@@ -74,7 +74,7 @@ The ROM browser is currently mobile-only; existing TV features remain intact.
 ## APK
 
 Open the Actions tab → ValhallaRetro APK → Run workflow (or push to master).
-The workflow builds the free/dynamic debug variant with JDK 17, the Android SDK 37 (required by upstream Compose; target SDK remains 36), and recursively checked-out core submodule. The
+The workflow builds the free/dynamic debug variant with JDK 17, Android SDK 36 (matching the target SDK) and SDK-36-compatible Compose versions, and recursively checked-out core submodule. The
 ValhallaRetro-debug artifact contains the installable debug APK when the
 workflow succeeds. Release signing is not configured in this fork.
 

@@ -2,7 +2,7 @@
 object deps {
     object android {
         const val targetSdkVersion  = 36
-        const val compileSdkVersion = 37
+        const val compileSdkVersion = 36
         const val minSdkVersion     = 24
         const val buildToolsVersion = "36.0.0"
     }
@@ -24,7 +24,7 @@ object deps {
         const val fragment        = "1.5.1"
         const val activity        = "1.7.2"
         const val libretrodroid   = "ff29deb25"
-        const val composeBom      = "2026.06.01"
+        const val composeBom      = "2026.04.01"
         const val padkit          = "1.0.0-beta1"
 
         // Make sure this is compatible with current bom versions:
@@ -90,8 +90,8 @@ object deps {
             object compose {
                 const val composeBom = "androidx.compose:compose-bom:${versions.composeBom}"
                 const val foundation = "androidx.compose.foundation:foundation"
-                const val material3 = "androidx.compose.material3:material3:1.5.0-alpha25"
-                const val material3AdaptiveNavigationSuite = "androidx.compose.material3:material3-adaptive-navigation-suite"
+                const val material3 = "androidx.compose.material3:material3:1.5.0-alpha18"
+                const val material3AdaptiveNavigationSuite = "androidx.compose.material3:material3-adaptive-navigation-suite:1.5.0-alpha18"
                 const val extendedIcons = "androidx.compose.material:material-icons-extended"
                 const val tooling = "androidx.compose.ui:ui-tooling"
                 const val toolingPreview = "androidx.compose.ui:ui-tooling-preview"
