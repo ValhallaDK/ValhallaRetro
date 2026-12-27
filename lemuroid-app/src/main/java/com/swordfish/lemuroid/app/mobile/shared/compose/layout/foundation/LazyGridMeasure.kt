@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-// Adapted from Foundation 1.12.0-beta01; row geometry uses app-module friend access.
+// Adapted for Foundation 1.11; row geometry uses app-module friend access.
 package com.swordfish.lemuroid.app.mobile.shared.compose.layout.foundation
 
 import androidx.collection.IntList
@@ -138,7 +138,6 @@ internal fun measureLazyGrid(
             coroutineScope = coroutineScope,
             prefetchInfoRetriever = prefetchInfoRetriever,
             lineIndexProvider = lineIndexProvider,
-            stickingItemsCombinedSize = 0,
         )
     } else {
         var currentFirstLineIndex = firstVisibleLineIndex
@@ -435,7 +434,6 @@ internal fun measureLazyGrid(
                 afterContentPadding,
                 layoutWidth,
                 layoutHeight,
-                isVertical,
             ) {
                 val span = measuredLineProvider.spanOf(it)
                 val childConstraints = measuredLineProvider.childConstraintsForItem(it)
@@ -482,7 +480,6 @@ internal fun measureLazyGrid(
             coroutineScope = coroutineScope,
             prefetchInfoRetriever = prefetchInfoRetriever,
             lineIndexProvider = lineIndexProvider,
-            stickingItemsCombinedSize = stickingItems.fastSumBy { it.mainAxisSize },
         )
     }
 }

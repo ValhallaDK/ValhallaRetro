@@ -54,4 +54,6 @@
     <string name="rom_store_source_help">Paste an authorized JSON catalog or a page with direct ROM files. For file indexes, enter the applicable license or permission. No sign-in or intermediate download pages.</string>
     <string name="rom_store_source_setup_error">Could not save this source. Check the URL, permission and whether it provides direct ROM files or a supported catalog.</string>
     <string name="rom_store_source_edit">Edit</string>
+    <string name="rom_store_add_homebrew_hub">Add Homebrew Hub</string>
+    <string name="rom_store_homebrew_hub_hint">Optional online catalog for GB, GBC, GBA and NES. Only games and demos with recognized license metadata are shown.</string>
 </resources>

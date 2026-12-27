@@ -71,6 +71,20 @@ Automatic metadata detection and library indexing reuse the upstream scanner.
 Unsupported/unrecognized homebrew may need a console hint or manual correction.
 The ROM browser is currently mobile-only; existing TV features remain intact.
 
+## Homebrew Hub (optional provider)
+
+In ROM sources, select **Add Homebrew Hub**, then **Test and save**. No server
+or account is required, and no requests are made unless the user adds this
+source. The provider reads the documented Homebrew Hub search API and uses
+the public asset paths from the project's Virens frontend. It handles
+GB/GBC/GBA/NES, recognized redistribution license metadata, supported
+playable ROM files, screenshots, descriptions and optional SHA-256 checks.
+Commercial entries, music cartridges, hacks, patches, missing/unknown
+licenses and external-only entries are excluded. Licenses are declared by
+the provider and are not independently verified. Existing catalog sources
+and Lemuroid emulation continue to work. Source: https://github.com/gbdev/homebrewhub
+and https://github.com/gbdev/virens. No game files are bundled.
+
 ## APK
 
 Open the Actions tab → ValhallaRetro APK → Run workflow (or push to master).

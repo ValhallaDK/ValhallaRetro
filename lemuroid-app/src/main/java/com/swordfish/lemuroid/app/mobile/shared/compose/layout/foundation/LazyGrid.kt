@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 
-// Adapted from Foundation 1.12.0-beta01; row geometry uses app-module friend access.
+// Adapted for Foundation 1.11; row geometry uses app-module friend access.
 package com.swordfish.lemuroid.app.mobile.shared.compose.layout.foundation
 
+import androidx.collection.MutableIntList
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.checkScrollableContainerConstraints
@@ -48,9 +49,7 @@ import androidx.compose.foundation.lazy.layout.LazyLayoutMeasurePolicy
 import androidx.compose.foundation.lazy.layout.StickyItemsPlacement
 import androidx.compose.foundation.lazy.layout.calculateLazyLayoutPinnedIndices
 import androidx.compose.foundation.lazy.layout.lazyLayoutBeyondBoundsModifier
-import androidx.compose.foundation.lazy.layout.lazyLayoutItemAnimator
 import androidx.compose.foundation.lazy.layout.lazyLayoutSemantics
-import androidx.compose.foundation.lazy.layout.rememberLazyLayoutBringIntoViewSpec
 import androidx.compose.foundation.scrollableArea
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -124,11 +123,6 @@ internal fun LazyGrid(
             lineSlots,
         )
 
-    val bringIntoViewSpec =
-        rememberLazyLayoutBringIntoViewSpec(reverseLayout, isVertical = isVertical) {
-            state.layoutInfoState.value.stickingItemsCombinedSize
-        }
-
     val orientation = if (isVertical) Orientation.Vertical else Orientation.Horizontal
 
     val beyondBoundsModifier =
@@ -155,7 +149,7 @@ internal fun LazyGrid(
                     userScrollEnabled = userScrollEnabled,
                     reverseScrolling = reverseLayout,
                 ).then(beyondBoundsModifier)
-                .lazyLayoutItemAnimator(state.itemAnimator)
+                .then(state.itemAnimator.modifier)
                 .scrollableArea(
                     state = state,
                     orientation = orientation,
@@ -164,7 +158,6 @@ internal fun LazyGrid(
                     flingBehavior = flingBehavior,
                     interactionSource = state.internalInteractionSource,
                     overscrollEffect = overscrollEffect,
-                    bringIntoViewSpec = bringIntoViewSpec,
                 ),
         prefetchState = state.prefetchState,
         measurePolicy = measurePolicy,
@@ -429,7 +422,7 @@ private fun rememberLazyGridMeasurePolicy(
                 density = this,
                 itemAnimator = state.itemAnimator,
                 slotsPerLine = slotsPerLine,
-                pinnedItems = pinnedItems,
+                pinnedItems = MutableIntList(pinnedItems.size).apply { pinnedItems.forEach { add(it) } },
                 isInLookaheadScope = isInLookaheadScope,
                 isLookingAhead = isLookingAhead,
                 approachLayoutInfo = state.approachLayoutInfo,

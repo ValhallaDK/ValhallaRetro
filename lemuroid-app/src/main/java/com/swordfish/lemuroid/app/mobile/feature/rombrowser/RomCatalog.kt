@@ -73,24 +73,28 @@ internal object RomCatalog {
         return entry.copy(url = validUrl(entry.url), filename = filename, system = system, sha256 = hash, coverUrl = cover)
     }
 
+    internal fun boundedBody(body: okhttp3.ResponseBody): String {
+        val bytes = body.byteStream().use { input ->
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                check(output.size() + count <= MAX_CATALOG_BYTES) { "Catalog too large" }
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        }
+        return String(bytes, Charsets.UTF_8).trimStart('\uFEFF', ' ', '\r', '\n', '\t')
+    }
+
     fun read(source: RomSource): List<RomEntry> {
         val url = validUrl(source.url)
+        if (url == HomebrewHub.SOURCE_URL) return HomebrewHub.read()
         client.newCall(Request.Builder().url(url).build()).execute().use { response ->
             check(response.isSuccessful) { "HTTP ${response.code}" }
             check(response.request.url.isHttps) { "Insecure redirect" }
-            val body = checkNotNull(response.body)
-            val bytes = body.byteStream().use { input ->
-                val output = java.io.ByteArrayOutputStream()
-                val buffer = ByteArray(8192)
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    check(output.size() + count <= MAX_CATALOG_BYTES) { "Catalog too large" }
-                    output.write(buffer, 0, count)
-                }
-                output.toByteArray()
-            }
-            val contents = String(bytes, Charsets.UTF_8).trimStart('\uFEFF', ' ', '\r', '\n', '\t')
+            val contents = boundedBody(checkNotNull(response.body))
             if (contents.startsWith("<")) {
                 require(source.permission.isNotBlank()) { "A distribution license or permission is required for file indexes" }
                 val html = Html.fromHtml(contents, Html.FROM_HTML_MODE_LEGACY)

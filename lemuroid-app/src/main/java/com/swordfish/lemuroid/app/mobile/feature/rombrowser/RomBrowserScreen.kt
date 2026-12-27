@@ -79,6 +79,7 @@ fun RomBrowserScreen(
     var sourceName by rememberSaveable { mutableStateOf("") }
     var sourcePermission by rememberSaveable { mutableStateOf("") }
     var addingSource by remember { mutableStateOf(false) }
+    var prefetchedSource by remember { mutableStateOf<Pair<RomSource, List<RomEntry>>?>(null) }
     var sourceError by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var entries by remember { mutableStateOf(emptyList<RomEntry>()) }
@@ -196,7 +197,9 @@ fun RomBrowserScreen(
         val source = selected ?: return@LaunchedEffect
         loading = true
         try {
-            entries = withContext(Dispatchers.IO) { RomCatalog.read(source) }
+            val prefetched = prefetchedSource
+            prefetchedSource = null
+            entries = if (prefetched != null && prefetched.first == source) prefetched.second else withContext(Dispatchers.IO) { RomCatalog.read(source) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -258,6 +261,18 @@ fun RomBrowserScreen(
         if (showSources) item(span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.rom_browser_sources), style = MaterialTheme.typography.titleLarge)
+                if (sources.none { it.url == HomebrewHub.SOURCE_URL }) {
+                    TextButton(onClick = {
+                        editingSourceUrl = null
+                        sourceInput = HomebrewHub.SOURCE_URL
+                        sourceName = "Homebrew Hub"
+                        sourcePermission = ""
+                        sourceError = null
+                    }, enabled = !addingSource) {
+                        Text(stringResource(R.string.rom_store_add_homebrew_hub))
+                    }
+                    Text(stringResource(R.string.rom_store_homebrew_hub_hint), style = MaterialTheme.typography.bodySmall)
+                }
                 OutlinedTextField(
                     value = sourceInput,
                     onValueChange = { sourceInput = it },
@@ -289,7 +304,8 @@ fun RomBrowserScreen(
                             sourceError = null
                             try {
                                 val candidate = RomCatalog.newSource(sourceInput, sourceName, sourcePermission)
-                                withContext(Dispatchers.IO) { RomCatalog.read(candidate) }
+                                val preview = withContext(Dispatchers.IO) { RomCatalog.read(candidate) }
+                                prefetchedSource = candidate to preview
                                 sources = sources.filterNot { it.url == candidate.url || it.url == editingSourceUrl } + candidate
                                 RomCatalog.saveConfiguredSources(context, sources)
                                 selected = candidate
