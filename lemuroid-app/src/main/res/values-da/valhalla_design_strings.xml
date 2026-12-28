@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="valhalla_appearance">Udseende</string>
+    <string name="valhalla_theme">Tema</string>
+    <string name="valhalla_done">Færdig</string>
+    <string name="valhalla_nav_home">Hjem</string>
+    <string name="valhalla_nav_favorites">Favoritter</string>
+    <string name="valhalla_nav_systems">Konsoller</string>
+    <string name="valhalla_nav_search">Søg</string>
+    <string name="valhalla_nav_store">Butik</string>
+    <string name="valhalla_nav_settings">Indstil.</string>
+    <string name="valhalla_your_systems">Dine konsoller</string>
+    <string name="valhalla_library">Dit spilbibliotek</string>
+    <string name="valhalla_open_store">Åbn ROM-butik</string>
+    <string name="valhalla_continue">Fortsæt med at spille</string>
+    <string name="valhalla_play">Spil</string>
+</resources>

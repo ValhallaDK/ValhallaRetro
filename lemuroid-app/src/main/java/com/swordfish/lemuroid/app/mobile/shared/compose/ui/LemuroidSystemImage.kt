@@ -1,6 +1,8 @@
 package com.swordfish.lemuroid.app.mobile.shared.compose.ui
 
 import androidx.compose.foundation.Image
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -22,14 +24,14 @@ fun LemuroidSystemImage(system: MetaSystemInfo) {
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(1.0f)
-                .background(Color(system.metaSystem.color())),
+                .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.surfaceContainerHighest, Color(system.metaSystem.color()).copy(alpha = 0.55f), MaterialTheme.colorScheme.surfaceContainerLow))),
         contentAlignment = Alignment.Center,
     ) {
         Image(
-            modifier = Modifier.fillMaxSize(0.75f),
+            modifier = Modifier.fillMaxSize(0.72f),
             painter = painterResource(id = system.metaSystem.imageResId),
             contentDescription = stringResource(id = system.metaSystem.titleResId),
-            contentScale = ContentScale.FillBounds,
+            contentScale = ContentScale.Fit,
         )
     }
 }

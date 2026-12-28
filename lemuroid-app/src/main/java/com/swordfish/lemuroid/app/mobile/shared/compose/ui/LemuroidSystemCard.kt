@@ -16,7 +16,7 @@ fun LemuroidSystemCard(
     val context = LocalContext.current
 
     val title =
-        remember(system.metaSystem.titleResId) {
+        remember(system.metaSystem.titleResId, system.count, context) {
             system.getName(context)
         }
 

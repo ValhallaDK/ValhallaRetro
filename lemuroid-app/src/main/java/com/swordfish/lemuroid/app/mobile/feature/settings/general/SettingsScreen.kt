@@ -3,7 +3,23 @@ package com.swordfish.lemuroid.app.mobile.feature.settings.general
 import android.net.Uri
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.ValhallaAppearance
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
@@ -74,6 +90,7 @@ private fun SettingsScreenContent(
             indexingInProgress = indexingInProgress,
             scanInProgress = scanInProgress,
         )
+        AppearanceSettings()
         GeneralSettings()
         InputSettings(navController = navController)
         MiscSettings(
@@ -242,5 +259,37 @@ private fun RomsSettings(
                 enabled = !indexingInProgress,
             )
         }
+    }
+}
+
+@Composable
+private fun AppearanceSettings() {
+    val context = LocalContext.current
+    val current = ValhallaAppearance.observe()
+    var open by remember { mutableStateOf(false) }
+    LemuroidSettingsGroup(title = { Text(stringResource(R.string.valhalla_appearance)) }) {
+        LemuroidSettingsMenuLink(
+            title = { Text(stringResource(R.string.valhalla_theme)) },
+            subtitle = { Text(current.label) },
+            onClick = { open = true },
+        )
+    }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(stringResource(R.string.valhalla_theme)) },
+            text = {
+                androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ValhallaAppearance.entries.forEach { appearance ->
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            RadioButton(selected = current == appearance, onClick = { ValhallaAppearance.save(context, appearance) })
+                            Box(Modifier.size(24.dp).background(appearance.accent, CircleShape))
+                            TextButton(onClick = { ValhallaAppearance.save(context, appearance) }) { Text(appearance.label) }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.valhalla_done)) } },
+        )
     }
 }

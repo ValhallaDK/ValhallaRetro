@@ -3,7 +3,28 @@ package com.swordfish.lemuroid.app.mobile.feature.home
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import com.swordfish.lemuroid.app.mobile.feature.main.MainRoute
+import com.swordfish.lemuroid.app.mobile.feature.main.navigateToRoute
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameImage
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidSystemCard
+import com.swordfish.lemuroid.app.shared.systems.MetaSystemInfo
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -83,7 +104,7 @@ fun HomeScreen(
     LemuroidScaffold(
         modifier = modifier,
         navController = navController,
-        title = { Text(stringResource(R.string.title_home)) },
+        title = { Text(stringResource(R.string.valhalla_brand), color = MaterialTheme.colorScheme.primary) },
         actions = commonActions,
         content = { paddingValues ->
             HomeScreenContent(
@@ -94,6 +115,10 @@ fun HomeScreen(
                 state = state.value,
                 gridState = gridState,
                 games = viewModel.games.collectAsLazyPagingItems(),
+                systems = viewModel.systems.collectAsState(emptyList()).value,
+                onStore = { navController.navigateToRoute(MainRoute.ROM_BROWSER) },
+                onFavorites = { navController.navigateToRoute(MainRoute.FAVORITES) },
+                onSystem = { navController.navigate(MainRoute.SYSTEM_GAMES.route.replace("{metaSystemId}", it.metaSystem.name)) },
                 onGameClicked = onGameClick,
                 onGameLongClick = onGameLongClick,
                 onOpenCoreSelection = onOpenCoreSelection,
@@ -110,6 +135,10 @@ private fun HomeScreenContent(
     state: HomeViewModel.UIState,
     gridState: LazyGridState,
     games: LazyPagingItems<Game>,
+    systems: List<MetaSystemInfo>,
+    onStore: () -> Unit,
+    onFavorites: () -> Unit,
+    onSystem: (MetaSystemInfo) -> Unit,
     onGameClicked: (Game) -> Unit,
     onGameLongClick: (Game) -> Unit,
     onOpenCoreSelection: () -> Unit,
@@ -121,6 +150,7 @@ private fun HomeScreenContent(
             modifier = modifier,
             enabled = !state.indexInProgress,
             onSetDirectoryClicked = onSetDirectoryClicked,
+            onStore = onStore,
         )
         return
     }
@@ -129,8 +159,22 @@ private fun HomeScreenContent(
         modifier = modifier,
         state = gridState,
         contentPadding = PaddingValues(16.dp),
-        spacing = 16.dp,
+        spacing = 12.dp,
+        targetItemWidth = 160.dp,
     ) {
+        item(key = "valhalla-hero", span = { GridItemSpan(maxLineSpan) }) {
+            HomeHero(games.itemSnapshotList.items.firstOrNull { it.lastPlayedAt != null }, onGameClicked, onStore, onFavorites)
+        }
+        if (systems.isNotEmpty()) item(key = "valhalla-systems", span = { GridItemSpan(maxLineSpan) }) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.valhalla_your_systems), style = MaterialTheme.typography.titleLarge)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(systems, key = { it.metaSystem.name }) { system ->
+                        LemuroidSystemCard(Modifier.width(136.dp), system, onClick = { onSystem(system) })
+                    }
+                }
+            }
+        }
         if (state.showNoMicrophonePermissionCard) {
             item(
                 key = "notice-microphone-permission",
@@ -173,6 +217,9 @@ private fun HomeScreenContent(
                 )
             }
         }
+        item(key = "valhalla-library", span = { GridItemSpan(maxLineSpan) }) {
+            Text(stringResource(R.string.valhalla_library), style = MaterialTheme.typography.titleLarge)
+        }
         games(games) { game ->
             if (game == null) {
                 Box(
@@ -198,6 +245,7 @@ private fun HomeEmptyView(
     modifier: Modifier,
     enabled: Boolean,
     onSetDirectoryClicked: () -> Unit,
+    onStore: () -> Unit,
 ) {
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Column(
@@ -205,6 +253,7 @@ private fun HomeEmptyView(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            Image(painterResource(R.drawable.valhalla_retro_adaptive), contentDescription = null, modifier = Modifier.size(100.dp).clip(MaterialTheme.shapes.large))
             Text(
                 text = stringResource(R.string.home_empty_title),
                 style = MaterialTheme.typography.titleLarge,
@@ -218,6 +267,7 @@ private fun HomeEmptyView(
             Button(onClick = onSetDirectoryClicked, enabled = enabled) {
                 Text(stringResource(R.string.home_empty_action))
             }
+            OutlinedButton(onClick = onStore) { Text(stringResource(R.string.valhalla_open_store)) }
         }
     }
 }
@@ -252,6 +302,43 @@ private fun HomeNotification(
                 onClick = onAction,
             ) {
                 Text(stringResource(id = actionId))
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeHero(game: Game?, onGameClick: (Game) -> Unit, onStore: () -> Unit, onFavorites: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = colors.surfaceContainer)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().background(
+                Brush.linearGradient(listOf(colors.primary.copy(alpha = 0.20f), colors.surfaceContainer, colors.background))
+            ).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Image(painterResource(R.drawable.valhalla_retro_adaptive), contentDescription = null, modifier = Modifier.size(48.dp).clip(MaterialTheme.shapes.medium))
+                Text(stringResource(R.string.valhalla_brand), color = colors.primary, style = MaterialTheme.typography.titleLarge)
+            }
+            if (game != null) {
+                Text(stringResource(R.string.valhalla_continue), color = colors.primary, style = MaterialTheme.typography.labelLarge)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Box(Modifier.width(92.dp).clip(MaterialTheme.shapes.small)) { LemuroidGameImage(game = game) }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(game.titleWithoutTags.ifBlank { game.title }, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Button(onClick = { onGameClick(game) }) {
+                            Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                            Text(stringResource(R.string.valhalla_play))
+                        }
+                    }
+                }
+            } else {
+                Text(stringResource(R.string.valhalla_library), style = MaterialTheme.typography.headlineMedium)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onStore, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.valhalla_open_store)) }
+                OutlinedButton(onClick = onFavorites, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.valhalla_nav_favorites)) }
             }
         }
     }

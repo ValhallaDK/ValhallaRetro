@@ -11,6 +11,9 @@ import com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor
 import com.swordfish.lemuroid.app.shared.settings.StorageFrameworkPickerLauncher
 import com.swordfish.lemuroid.common.paging.buildFlowPaging
 import com.swordfish.lemuroid.lib.core.CoresSelection
+import com.swordfish.lemuroid.app.shared.systems.MetaSystemInfo
+import com.swordfish.lemuroid.lib.library.GameSystem
+import com.swordfish.lemuroid.lib.library.metaSystemID
 import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
@@ -59,6 +62,14 @@ class HomeViewModel(
     )
 
     val games = buildFlowPaging(20, viewModelScope) { retrogradeDb.gameDao().selectByLastPlayed() }
+
+    val systems = retrogradeDb.gameDao().selectSystemsWithCount().map { counts ->
+        counts.mapNotNull { (id, count) ->
+            runCatching { GameSystem.findById(id).metaSystemID() to count }.getOrNull()
+        }.groupBy { it.first }.map { (system, items) ->
+            MetaSystemInfo(system, items.sumOf { it.second })
+        }.sortedBy { it.getName(appContext) }
+    }
 
     private val microphonePermissionEnabledState = MutableStateFlow(true)
     private val uiStates = MutableStateFlow(UIState())
