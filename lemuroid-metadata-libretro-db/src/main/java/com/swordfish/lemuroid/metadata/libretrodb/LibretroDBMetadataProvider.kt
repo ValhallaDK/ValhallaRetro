@@ -52,6 +52,17 @@ class LibretroDBMetadataProvider(
             .getOrElse { metadata }
     }
 
+    /** Resolves a catalog file without downloading its ROM or doing a remote search. */
+    suspend fun catalogMetadata(systemId: String, filename: String, title: String): GameMetadata? {
+        if (SystemID.entries.none { it.dbname == systemId }) return null
+        val dao = libretroDbManager.dbInstance.gameDao()
+        val match = dao.findByFileName(filename).firstOrNull { it.system == systemId }
+            ?: dao.findByGameName(title).firstOrNull { it.system == systemId }
+        val metadata = match?.let(::convertToGameMetadata)
+            ?: GameMetadata(filename.substringBeforeLast('.').replace('_', ' '), systemId, filename, null, null)
+        return artworkProvider.resolve(metadata)
+    }
+
     fun searchGames(
         systemId: String,
         query: String,

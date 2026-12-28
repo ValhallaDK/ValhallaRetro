@@ -59,4 +59,12 @@
     <string name="rom_store_source_authorized">Jeg har tilladelse til at downloade filer fra denne kilde.</string>
     <string name="rom_store_source_advanced">Avancerede indstillinger</string>
     <string name="rom_store_archive_disclaimer">ValhallaRetro hoster eller leverer ikke spil. Katalogets licensoplysninger kan være ufuldstændige. Download kun filer, som du har tilladelse til at bruge.</string>
+    <string name="rom_store_choose_all_consoles">Vælg konsoller (alle)</string>
+    <string name="rom_store_choose_consoles_count">Vælg konsoller (%1$d valgt)</string>
+    <string name="rom_store_choose_consoles">Vælg konsoller</string>
+    <string name="rom_store_choose_consoles_help">Kun valgte konsoller indekseres fra kilden.</string>
+    <string name="rom_store_select_all">Vælg alle</string>
+    <string name="rom_store_select_none">Fravælg alle</string>
+    <string name="rom_store_apply_consoles">Anvend</string>
+    <string name="rom_store_console_overview">Konsoller</string>
 </resources>

@@ -30,6 +30,7 @@ internal data class RomSource(
     val url: String,
     val name: String,
     val permission: String = "",
+    val consoles: Set<String> = emptySet(),
 )
 
 internal object RomCatalog {
@@ -97,7 +98,7 @@ internal object RomCatalog {
     fun read(source: RomSource): List<RomEntry> {
         val url = validUrl(source.url)
         if (url == HomebrewHub.SOURCE_URL) return HomebrewHub.read()
-        InternetArchiveCatalog.read(url, source.permission)?.let { return it }
+        InternetArchiveCatalog.read(url, source.permission, source.consoles)?.let { return it }
         StoreAdapters.read(url)?.let { return it }
         if (url.toHttpUrlOrNull()?.pathSegments?.lastOrNull()?.endsWith(".zip", ignoreCase = true) == true) {
             require(source.permission.isNotBlank()) { "A distribution license or permission is required for ZIP catalogs" }
@@ -153,13 +154,14 @@ internal object RomCatalog {
         }.distinctBy { it.url }.take(MAX_ENTRIES).toList()
     }
 
-    fun newSource(url: String, name: String, permission: String): RomSource {
+    fun newSource(url: String, name: String, permission: String, consoles: Set<String> = emptySet()): RomSource {
         val original = validUrl(url)
         val recognized = StoreAdapters.recognize(original)
         val normalized = recognized?.first ?: original
         val label = name.trim().ifEmpty { recognized?.second ?: normalized.toHttpUrlOrNull()!!.host }
         require(label.length <= 80 && permission.trim().length <= 160)
-        return RomSource(normalized, label, permission.trim())
+        val validConsoles = consoles.filter { id -> GameSystem.all().any { it.id.dbname == id } }.toSet()
+        return RomSource(normalized, label, permission.trim(), validConsoles)
     }
 
     // Built-in, publisher-authorized homebrew catalogs. No commercial ROMs are bundled.
@@ -180,7 +182,9 @@ internal object RomCatalog {
                 val json = JSONArray(saved)
                 List(json.length()) { index ->
                     val item = json.getJSONObject(index)
-                    newSource(item.getString("url"), item.optString("name"), item.optString("permission"))
+                    val consoles = item.optJSONArray("consoles")
+                    val selected = if (consoles == null) emptySet() else (0 until consoles.length()).map { consoles.getString(it) }.toSet()
+                    newSource(item.getString("url"), item.optString("name"), item.optString("permission"), selected)
                 }
             }.getOrDefault(emptyList())
         }
@@ -199,7 +203,8 @@ internal object RomCatalog {
     private fun encodeSources(sources: List<RomSource>): String {
         val json = JSONArray()
         sources.forEach { source ->
-            json.put(JSONObject().put("url", source.url).put("name", source.name).put("permission", source.permission))
+            json.put(JSONObject().put("url", source.url).put("name", source.name).put("permission", source.permission)
+                .put("consoles", JSONArray(source.consoles.sorted())))
         }
         return json.toString()
     }

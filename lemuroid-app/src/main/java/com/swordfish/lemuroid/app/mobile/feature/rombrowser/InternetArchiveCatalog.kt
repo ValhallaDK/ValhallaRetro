@@ -85,7 +85,7 @@ internal object InternetArchiveCatalog {
         return null
     }
 
-    fun read(value: String, permission: String): List<RomEntry>? {
+    fun read(value: String, permission: String, consoles: Set<String> = emptySet()): List<RomEntry>? {
         val id = itemId(value) ?: return null
         val info = fetch(urlFor("metadata", id, "metadata")).getJSONObject("result")
         check(!restricted(info)) { "Internet Archive item is restricted" }
@@ -103,7 +103,7 @@ internal object InternetArchiveCatalog {
                 .build()
             val page = fetch(url).getJSONArray("result")
             check(page.length() in 1..PAGE_SIZE) { "Incomplete archive file catalog" }
-            parseFiles(id, info, page).forEach {
+            parseFiles(id, info, page).filter { includesConsole(it.system, consoles) }.forEach {
                 if (entries.size < MAX_GAMES) entries[it.url] = it
             }
             if (permission.isNotBlank()) {
@@ -113,7 +113,7 @@ internal object InternetArchiveCatalog {
                     if (restricted(file) || file.optString("source") != "original" ||
                         !RemoteZip.safePath(name) || !name.endsWith(".zip", true)) continue
                     val console = DirectoryCatalog.consoleFromName(name.substringAfterLast('/'))
-                    if (console.isBlank() || archives.size >= 24) continue
+                    if (console.isBlank() || !includesConsole(console, consoles) || archives.size >= 24) continue
                     val license = licenseOf(file) ?: licenseOf(info)
                     val label = license?.let { "Internet Archive metadata: $it" } ?: UNKNOWN_LICENSE
                     archives[urlFor("download", id, *name.split('/').toTypedArray()).toString()] = console to label
@@ -123,13 +123,17 @@ internal object InternetArchiveCatalog {
         // Inspect only named console bundles, never fetch a complete archive. Keep independent games even if a server refuses ranges.
         for ((archiveUrl, pair) in archives) {
             if (System.nanoTime() >= deadline || entries.size >= MAX_GAMES) break
-            runCatching { RemoteZip.catalogEntries(archiveUrl, pair.second, pair.first) }.getOrDefault(emptyList()).forEach {
+            runCatching { RemoteZip.catalogEntries(archiveUrl, pair.second, pair.first) }.getOrDefault(emptyList())
+                .filter { includesConsole(it.system, consoles) }.forEach {
                 if (entries.size < MAX_GAMES) entries[it.url + "\u0000" + it.archiveMember] = it
             }
         }
         check(entries.isNotEmpty()) { "No supported public ROM files found in this item" }
         return entries.values.toList()
     }
+
+    internal fun includesConsole(system: String, consoles: Set<String>): Boolean =
+        consoles.isEmpty() || system in consoles
 
     internal fun parseFiles(id: String, info: JSONObject, files: JSONArray): List<RomEntry> {
         require(idPattern.matches(id) && !restricted(info))

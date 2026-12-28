@@ -10,6 +10,14 @@ import org.junit.Test
 
 class InternetArchiveCatalogTest {
     @Test
+    fun consoleSelectionLimitsCatalog() {
+        assertTrue(InternetArchiveCatalog.includesConsole("snes", emptySet()))
+        assertTrue(InternetArchiveCatalog.includesConsole("snes", setOf("snes", "gba")))
+        assertTrue(!InternetArchiveCatalog.includesConsole("nes", setOf("snes", "gba")))
+        assertEquals(setOf("snes"), RomCatalog.newSource("https://archive.org/details/example-catalog", "", "", setOf("snes", "invalid")).consoles)
+    }
+
+    @Test
     fun recognizesUserEnteredArchiveItemAddresses() {
         val expected = "https://archive.org/details/example-catalog"
         assertEquals(expected, RomCatalog.newSource("https://archive.org/download/example-catalog/", "", "").url)

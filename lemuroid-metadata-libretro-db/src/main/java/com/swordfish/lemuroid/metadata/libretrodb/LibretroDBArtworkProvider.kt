@@ -18,7 +18,7 @@ class LibretroDBArtworkProvider(
         val name = metadata.name ?: return metadata
         val systemId = metadata.system ?: return metadata
         val candidates = dbManager.dbInstance.gameDao().findArtworkByNormalizedName(systemId, normalize(name))
-        val preferredRegion = if (hasRegion(name, "Japan")) "Japan" else "USA"
+        val preferredRegion = listOf("Japan", "Europe", "USA", "World").firstOrNull { hasRegion(name, it) } ?: "USA"
 
         val rom =
             candidates.firstOrNull { it.artworkName() == name.replace(INVALID_URL_CHARS, "_") }
@@ -27,7 +27,7 @@ class LibretroDBArtworkProvider(
                 ?: candidates.firstOrNull()
 
         val artworkName = rom?.artworkName() ?: return metadata
-        return metadata.copy(thumbnail = coverUrl(systemId, artworkName))
+        return metadata.copy(thumbnail = coverUrl(systemId, artworkName), developer = metadata.developer ?: rom?.developer)
     }
 
     fun coverUrl(

@@ -355,6 +355,7 @@ class MainActivity :
                     composable(MainRoute.ROM_BROWSER) {
                         RomBrowserScreen(
                             database = retrogradeDb,
+                            metadataProvider = libretroMetadataProvider,
                             lifecycle = lifecycle,
                             busy = mainUIState.operationInProgress,
                             onPlay = onGameClick,

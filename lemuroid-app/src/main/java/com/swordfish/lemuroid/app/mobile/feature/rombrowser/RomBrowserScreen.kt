@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items as rowItems
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -33,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.DisposableEffect
@@ -56,6 +59,11 @@ import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidSystemImage
+import com.swordfish.lemuroid.app.shared.systems.MetaSystemInfo
+import com.swordfish.lemuroid.lib.library.metaSystemID
+import com.swordfish.lemuroid.lib.library.metadata.GameMetadata
+import com.swordfish.lemuroid.metadata.libretrodb.LibretroDBMetadataProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -65,6 +73,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun RomBrowserScreen(
     database: RetrogradeDatabase,
+    metadataProvider: LibretroDBMetadataProvider,
     lifecycle: Lifecycle,
     busy: Boolean,
     onPlay: (Game) -> Unit,
@@ -79,6 +88,8 @@ fun RomBrowserScreen(
     var editingSourceUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var sourceName by rememberSaveable { mutableStateOf("") }
     var sourcePermission by rememberSaveable { mutableStateOf("") }
+    var sourceConsoleIds by remember { mutableStateOf(emptySet<String>()) }
+    var showConsolePicker by remember { mutableStateOf(false) }
     var sourceAuthorized by rememberSaveable { mutableStateOf(false) }
     var sourceAdvanced by rememberSaveable { mutableStateOf(false) }
     var addingSource by remember { mutableStateOf(false) }
@@ -89,6 +100,7 @@ fun RomBrowserScreen(
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var refresh by remember { mutableStateOf(0) }
+    var forceRefresh by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<Pair<RomEntry, Boolean>?>(null) }
     var showDirect by remember { mutableStateOf(false) }
     var directLink by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -202,7 +214,17 @@ fun RomBrowserScreen(
         try {
             val prefetched = prefetchedSource
             prefetchedSource = null
-            entries = if (prefetched != null && prefetched.first == source) prefetched.second else withContext(Dispatchers.IO) { RomCatalog.read(source) }
+            val forced = forceRefresh
+            forceRefresh = false
+            entries = withContext(Dispatchers.IO) {
+                if (prefetched != null && prefetched.first == source) {
+                    RomCatalogCache.write(context, source, prefetched.second)
+                    prefetched.second
+                } else {
+                    val cached = if (forced) null else RomCatalogCache.read(context, source)
+                    cached ?: RomCatalog.read(source).also { RomCatalogCache.write(context, source, it) }
+                }
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -212,7 +234,9 @@ fun RomBrowserScreen(
         }
     }
 
-    val consoles = remember(entries) { entries.map(RomCatalog::systemFor).distinct().sorted() }
+    val consoleCounts = remember(entries) { entries.groupingBy(RomCatalog::systemFor).eachCount() }
+    val consoles = remember(consoleCounts) { consoleCounts.keys.sorted() }
+    val showOverview = consoleFilter == "*" && query.isBlank() && entries.isNotEmpty()
     val filtered = remember(entries, query, consoleFilter) {
         entries.filter {
             (consoleFilter == "*" || RomCatalog.systemFor(it) == consoleFilter) &&
@@ -270,6 +294,7 @@ fun RomBrowserScreen(
                         sourceInput = HomebrewHub.SOURCE_URL
                         sourceName = "Homebrew Hub"
                         sourcePermission = ""
+                        sourceConsoleIds = emptySet()
                         sourceAuthorized = false
                         sourceError = null
                     }, enabled = !addingSource) {
@@ -279,7 +304,7 @@ fun RomBrowserScreen(
                 }
                 OutlinedTextField(
                     value = sourceInput,
-                    onValueChange = { sourceInput = it; sourceAuthorized = false },
+                    onValueChange = { sourceInput = it; sourceAuthorized = false; sourceConsoleIds = emptySet() },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.rom_browser_source_url)) },
                     singleLine = true,
@@ -291,6 +316,9 @@ fun RomBrowserScreen(
                 val archiveSource = InternetArchiveCatalog.recognize(sourceInput) != null
                 if (archiveSource) {
                     Text(stringResource(R.string.rom_store_archive_disclaimer), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { showConsolePicker = true }, enabled = !addingSource) {
+                        Text(if (sourceConsoleIds.isEmpty()) stringResource(R.string.rom_store_choose_all_consoles) else stringResource(R.string.rom_store_choose_consoles_count, sourceConsoleIds.size))
+                    }
                 }
                 if (!recognizedSource || archiveSource) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -326,7 +354,7 @@ fun RomBrowserScreen(
                             sourceError = null
                             try {
                                 val permission = sourcePermission.ifBlank { if (sourceAuthorized) RomCatalog.OWNER_PERMISSION else "" }
-                                val candidate = RomCatalog.newSource(sourceInput, sourceName, permission)
+                                val candidate = RomCatalog.newSource(sourceInput, sourceName, permission, if (archiveSource) sourceConsoleIds else emptySet())
                                 val preview = withContext(Dispatchers.IO) { RomCatalog.read(candidate) }
                                 prefetchedSource = candidate to preview
                                 sources = sources.filterNot { it.url == candidate.url || it.url == editingSourceUrl } + candidate
@@ -336,6 +364,7 @@ fun RomBrowserScreen(
                                 editingSourceUrl = null
                                 sourceName = ""
                                 sourcePermission = ""
+                                sourceConsoleIds = emptySet()
                                 sourceAuthorized = false
                                 sourceAdvanced = false
                                 refresh++
@@ -363,15 +392,19 @@ fun RomBrowserScreen(
                 Column(Modifier.padding(10.dp)) {
                     Text(source.name, style = MaterialTheme.typography.titleMedium)
                     Text(source.url, style = MaterialTheme.typography.bodySmall)
+                    if (InternetArchiveCatalog.recognize(source.url) != null) {
+                        Text(if (source.consoles.isEmpty()) stringResource(R.string.rom_store_choose_all_consoles) else stringResource(R.string.rom_store_choose_consoles_count, source.consoles.size), style = MaterialTheme.typography.bodySmall)
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { selected = source; refresh++; showSources = false }) {
+                        TextButton(onClick = { forceRefresh = source == selected; selected = source; refresh++; showSources = false }) {
                             Text(stringResource(if (source == selected) R.string.rom_browser_refresh else R.string.rom_browser_open))
                         }
                         TextButton(onClick = {
                             editingSourceUrl = source.url
                             sourceInput = source.url
                             sourceName = source.name
-                            sourceAuthorized = source.permission == RomCatalog.OWNER_PERMISSION
+                            sourceConsoleIds = source.consoles
+                            sourceAuthorized = source.permission.isNotBlank()
                             sourcePermission = source.permission.takeUnless { it == RomCatalog.OWNER_PERMISSION }.orEmpty()
                             sourceAdvanced = false
                             sourceError = null
@@ -437,7 +470,12 @@ fun RomBrowserScreen(
 
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.rom_browser_catalog), style = MaterialTheme.typography.titleLarge)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.rom_browser_catalog), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { forceRefresh = true; refresh++ }, enabled = selected != null && !loading) {
+                        Text(stringResource(R.string.rom_browser_refresh))
+                    }
+                }
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
@@ -448,7 +486,7 @@ fun RomBrowserScreen(
                 if (consoles.isNotEmpty()) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         item {
-                            FilterChip(selected = consoleFilter == "*", onClick = { consoleFilter = "*" }, label = { Text(stringResource(R.string.rom_store_all)) })
+                            FilterChip(selected = consoleFilter == "*", onClick = { consoleFilter = "*" }, label = { Text(stringResource(R.string.rom_store_console_overview)) })
                         }
                         rowItems(consoles) { id ->
                             val label = GameSystem.all().firstOrNull { it.id.dbname == id }
@@ -465,7 +503,43 @@ fun RomBrowserScreen(
             }
         }
 
-        items(filtered) { entry ->
+        if (showOverview) items(consoles, key = { "console:" + it }) { id ->
+            val system = GameSystem.all().firstOrNull { it.id.dbname == id }
+            val count = consoleCounts[id] ?: 0
+            Card(onClick = { consoleFilter = id }, modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (system != null) {
+                        LemuroidSystemImage(MetaSystemInfo(system.metaSystemID(), count))
+                    } else {
+                        Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.VideogameAsset, contentDescription = null)
+                        }
+                    }
+                    Column(Modifier.padding(10.dp)) {
+                        Text(system?.let { stringResource(it.titleResId) } ?: stringResource(R.string.rom_browser_auto), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.rom_store_results, count), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+
+        if (!showOverview) items(filtered) { entry ->
+            val system = RomCatalog.systemFor(entry)
+            val metadata by produceState<GameMetadata?>(null, entry.filename, system, entry.title) {
+                value = null
+                if (system.isNotBlank()) {
+                    value = withContext(Dispatchers.IO) {
+                        try {
+                            metadataProvider.catalogMetadata(system, entry.filename, entry.title)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            null
+                        }
+                    }
+                }
+            }
+            val imageUrl = entry.coverUrl.ifBlank { metadata?.thumbnail.orEmpty() }
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box(
@@ -473,9 +547,9 @@ fun RomBrowserScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(Icons.Filled.VideogameAsset, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        if (entry.coverUrl.isNotEmpty()) {
+                        if (imageUrl.isNotEmpty()) {
                             AsyncImage(
-                                model = entry.coverUrl,
+                                model = imageUrl,
                                 contentDescription = entry.title,
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Fit,
@@ -483,10 +557,12 @@ fun RomBrowserScreen(
                         }
                     }
                     Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val system = RomCatalog.systemFor(entry)
                     val systemLabel = GameSystem.all().firstOrNull { it.id.dbname == system }
                         ?.let { stringResource(it.titleResId) } ?: stringResource(R.string.rom_browser_auto)
                     Text(systemLabel, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    metadata?.developer?.takeIf { it.isNotBlank() }?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                     Text(entry.license, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (entry.description.isNotBlank()) {
                         Text(entry.description, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -501,6 +577,10 @@ fun RomBrowserScreen(
             }
         }
         item(span = { GridItemSpan(maxLineSpan) }) { Text(" ", modifier = Modifier.padding(bottom = 16.dp)) }
+    }
+
+    if (showConsolePicker) {
+        CatalogConsolePicker(sourceConsoleIds, onDismiss = { showConsolePicker = false }, onApply = { sourceConsoleIds = it; showConsolePicker = false })
     }
 
     pending?.let { (entry, play) ->
@@ -526,6 +606,42 @@ fun RomBrowserScreen(
             onEntry = { entry, play -> showDirect = false; directLink = null; requestEntry(entry, play) },
         )
     }
+}
+
+@Composable
+private fun CatalogConsolePicker(initial: Set<String>, onDismiss: () -> Unit, onApply: (Set<String>) -> Unit) {
+    val systems = remember { GameSystem.all().sortedBy { it.id.dbname } }
+    val all = remember(systems) { systems.map { it.id.dbname }.toSet() }
+    var checked by remember { mutableStateOf(initial.ifEmpty { all }) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.rom_store_choose_consoles)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.rom_store_choose_consoles_help), style = MaterialTheme.typography.bodySmall)
+                Row {
+                    TextButton(onClick = { checked = all }) { Text(stringResource(R.string.rom_store_select_all)) }
+                    TextButton(onClick = { checked = emptySet() }) { Text(stringResource(R.string.rom_store_select_none)) }
+                }
+                LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                    rowItems(systems, key = { it.id.dbname }) { system ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = system.id.dbname in checked, onCheckedChange = {
+                                checked = if (it) checked + system.id.dbname else checked - system.id.dbname
+                            })
+                            Text(stringResource(system.titleResId))
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onApply(if (checked == all) emptySet() else checked) }, enabled = checked.isNotEmpty()) {
+                Text(stringResource(R.string.rom_store_apply_consoles))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.rom_browser_cancel)) } },
+    )
 }
 
 @Composable
