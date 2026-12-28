@@ -11,6 +11,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.shared.compose.utils.saveFocus
 
 @Composable
