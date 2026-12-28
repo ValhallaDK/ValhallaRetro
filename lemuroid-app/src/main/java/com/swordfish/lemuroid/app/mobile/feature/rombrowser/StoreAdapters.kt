@@ -28,6 +28,7 @@ internal object StoreAdapters {
     private val slug = Regex("[A-Za-z0-9_-]{1,100}")
 
     fun recognize(value: String): Pair<String, String>? {
+        InternetArchiveCatalog.recognize(value)?.let { return it }
         val url = value.toHttpUrl()
         if (!url.isHttps || url.port != 443 || url.query != null) return null
         val path = url.encodedPath.trimEnd('/')

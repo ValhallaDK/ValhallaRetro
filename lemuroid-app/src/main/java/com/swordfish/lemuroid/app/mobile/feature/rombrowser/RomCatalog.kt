@@ -93,6 +93,7 @@ internal object RomCatalog {
     fun read(source: RomSource): List<RomEntry> {
         val url = validUrl(source.url)
         if (url == HomebrewHub.SOURCE_URL) return HomebrewHub.read()
+        InternetArchiveCatalog.read(url)?.let { return it }
         StoreAdapters.read(url)?.let { return it }
         client.newCall(Request.Builder().url(url).build()).execute().use { response ->
             check(response.isSuccessful) { "HTTP ${response.code}" }

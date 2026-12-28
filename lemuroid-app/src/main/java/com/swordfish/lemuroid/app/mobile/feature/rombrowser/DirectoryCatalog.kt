@@ -33,9 +33,10 @@ internal object DirectoryCatalog {
         "gbc" to "gbc", "gameboycolor" to "gbc", "gba" to "gba", "gameboyadvance" to "gba",
         "md" to "md", "genesis" to "md", "megadrive" to "md", "segagenesis" to "md", "segamegadrive" to "md",
         "sms" to "sms", "mastersystem" to "sms", "segamastersystem" to "sms",
-        "psx" to "psx", "ps1" to "psx", "playstation" to "psx", "sonyplaystation" to "psx",
+        "psx" to "psx", "ps1" to "psx", "playstation" to "psx", "sonyplaystation" to "psx", "sonyps1" to "psx",
         "psp" to "psp", "playstationportable" to "psp", "sonypsp" to "psp",
-        "nds" to "nds", "nintendods" to "nds", "gg" to "gg", "gamegear" to "gg",
+        "nds" to "nds", "nintendods" to "nds", "nintendo3ds" to "3ds", "3ds" to "3ds",
+        "gamecube" to "gcn", "nintendogamecube" to "gcn", "gcn" to "gcn", "gg" to "gg", "gamegear" to "gg",
         "atari2600" to "atari2600", "atari7800" to "atari7800", "lynx" to "lynx",
         "segacd" to "scd", "pce" to "pce", "pcengine" to "pce",
     )
