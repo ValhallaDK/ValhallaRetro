@@ -35,6 +35,7 @@ import kotlin.coroutines.coroutineContext
 class RomDownloadWork(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         var temporary: File? = null
+        var staging: File? = null
         try {
             val entry = RomCatalog.validate(
                 RomEntry(
@@ -44,11 +45,14 @@ class RomDownloadWork(context: Context, params: WorkerParameters) : CoroutineWor
                     license = inputData.getString("license").orEmpty(),
                     system = inputData.getString("system").orEmpty(),
                     sha256 = inputData.getString("sha256").orEmpty(),
+                    packageType = inputData.getString("packageType").orEmpty(),
                 ),
             )
             val ext = entry.filename.substringAfterLast('.').lowercase(Locale.ROOT)
             val destination = destinationFor(applicationContext, entry)
-            val directory = checkNotNull(destination.parentFile).apply { mkdirs() }
+            val packageDirectory = checkNotNull(destination.parentFile)
+            val pspPackage = entry.packageType == StoreAdapters.PSP_PACKAGE
+            val directory = (if (pspPackage) checkNotNull(packageDirectory.parentFile) else packageDirectory).apply { mkdirs() }
             if (destination.isFile && destination.length() > 0L) {
                 LibraryIndexScheduler.scheduleLibrarySync(applicationContext)
                 return@withContext Result.success(workDataOf("imported" to true, "romUri" to destination.toUri().toString()))
@@ -61,6 +65,7 @@ class RomDownloadWork(context: Context, params: WorkerParameters) : CoroutineWor
             RomCatalog.client.newCall(Request.Builder().url(entry.url).build()).execute().use { response ->
                 check(response.isSuccessful) { "HTTP ${response.code}" }
                 check(response.request.url.isHttps) { "Insecure redirect" }
+                if (pspPackage) check(StoreAdapters.isPspDownload(response.request.url.toString())) { "Unexpected PSP redirect" }
                 val body = checkNotNull(response.body)
                 check(body.contentType()?.subtype?.lowercase(Locale.ROOT) !in setOf("html", "json", "xml")) {
                     "The server returned a webpage instead of a ROM"
@@ -96,10 +101,20 @@ class RomDownloadWork(context: Context, params: WorkerParameters) : CoroutineWor
             val hash = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
             check(entry.sha256.isEmpty() || entry.sha256 == hash) { "SHA-256 mismatch" }
             if (ext == "zip") validateZip(partial)
-            coroutineContext.ensureActive()
-            // Never replace an existing game or expose a partial file to the scanner.
-            check(!destination.exists()) { "Destination already exists" }
-            check(partial.renameTo(destination)) { "Could not move ROM into library" }
+            // Never expose partial files or overwrite an existing game.
+            if (pspPackage) {
+                val unpack = File(directory, ".$id.unpack")
+                staging = unpack
+                check(!unpack.exists() || unpack.deleteRecursively()) { "Cannot clear staging directory" }
+                val workerContext = coroutineContext
+                PspPackage.unpack(partial, unpack, entry.filename.removeSuffix(".zip")) { workerContext.ensureActive() }
+                coroutineContext.ensureActive()
+                check(!packageDirectory.exists() && unpack.renameTo(packageDirectory)) { "Could not move PSP package into library" }
+            } else {
+                coroutineContext.ensureActive()
+                check(!destination.exists()) { "Destination already exists" }
+                check(partial.renameTo(destination)) { "Could not move ROM into library" }
+            }
             LibraryIndexScheduler.scheduleLibrarySync(applicationContext)
             Result.success(workDataOf("imported" to true, "romUri" to destination.toUri().toString()))
         } catch (cancelled: CancellationException) {
@@ -109,6 +124,7 @@ class RomDownloadWork(context: Context, params: WorkerParameters) : CoroutineWor
             Result.success(workDataOf("error" to (error.message ?: "Download failed").take(300)))
         } finally {
             temporary?.delete()
+            staging?.deleteRecursively()
         }
     }
 
@@ -157,7 +173,7 @@ class RomDownloadWork(context: Context, params: WorkerParameters) : CoroutineWor
         // Stable identity lets the same catalog entry be played again without another download.
         internal fun entryKey(entry: RomEntry): String {
             val rom = RomCatalog.validate(entry)
-            val data = listOf(rom.url, rom.filename, rom.system, rom.sha256).joinToString("\u0000")
+            val data = (listOf(rom.url, rom.filename, rom.system, rom.sha256) + listOfNotNull(rom.packageType.takeIf { it.isNotEmpty() })).joinToString("\u0000")
             return MessageDigest.getInstance("SHA-256").digest(data.toByteArray(Charsets.UTF_8))
                 .joinToString("") { "%02x".format(it.toInt() and 0xff) }
         }
@@ -167,7 +183,7 @@ class RomDownloadWork(context: Context, params: WorkerParameters) : CoroutineWor
             val ext = rom.filename.substringAfterLast('.').lowercase(Locale.ROOT)
             val system = rom.system.ifEmpty { GameSystem.findByUniqueFileExtension(ext)?.id?.dbname ?: "auto" }
             val root = DirectoriesManager(context).getDownloadedRomsDirectory()
-            return File(File(File(root, system), entryKey(rom)), rom.filename)
+            return File(File(File(root, system), entryKey(rom)), if (rom.packageType == StoreAdapters.PSP_PACKAGE) "EBOOT.PBP" else rom.filename)
         }
 
         internal fun enqueue(context: Context, entry: RomEntry): UUID {
@@ -181,6 +197,7 @@ class RomDownloadWork(context: Context, params: WorkerParameters) : CoroutineWor
                     "license" to rom.license,
                     "system" to rom.system,
                     "sha256" to rom.sha256,
+                    "packageType" to rom.packageType,
                 ))
                 .addTag(QUEUE)
                 .addTag(TITLE_TAG + rom.title)

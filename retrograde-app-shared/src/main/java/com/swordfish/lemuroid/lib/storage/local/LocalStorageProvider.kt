@@ -26,6 +26,7 @@ import androidx.leanback.preference.LeanbackPreferenceFragment
 import com.swordfish.lemuroid.common.kotlin.extractEntryToFile
 import com.swordfish.lemuroid.common.kotlin.isZipped
 import com.swordfish.lemuroid.lib.R
+import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.db.entity.DataFile
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
@@ -66,8 +67,27 @@ class LocalStorageProvider(
             }
         }
 
-    override fun getStorageFile(baseStorageFile: BaseStorageFile): StorageFile? =
-        DocumentFileParser.parseDocumentFile(context, baseStorageFile)
+    override fun getStorageFile(baseStorageFile: BaseStorageFile): StorageFile? {
+        val file = baseStorageFile.uri.path?.let { File(it) }
+        val packageFile = file?.parentFile?.let { pspPackage(it) }
+        if (packageFile != null && packageFile.uri == baseStorageFile.uri) {
+            return StorageFile(packageFile.name, packageFile.size, uri = packageFile.uri, path = packageFile.path, systemID = SystemID.PSP)
+        }
+        return DocumentFileParser.parseDocumentFile(context, baseStorageFile)
+    }
+
+    // Only the app-managed PSP store directory can use this package marker.
+    // Keep sibling assets on disk but do not index them as independent games.
+    private fun pspPackage(directory: File): BaseStorageFile? {
+        val root = File(directoriesManager.getDownloadedRomsDirectory(), "psp")
+        if (directory.parentFile?.canonicalFile != root.canonicalFile) return null
+        val marker = File(directory, ".valhalla-psp-package")
+        val boot = File(directory, "EBOOT.PBP")
+        if (!marker.isFile || marker.length() !in 1..160 || !boot.isFile) return null
+        val name = marker.readText().trim()
+        if (!name.matches(Regex("psp-store-[A-Za-z0-9_-]{1,100}\\.pbp"))) return null
+        return BaseStorageFile(name, boot.length(), boot.toUri(), boot.path)
+    }
 
     private fun getExternalFolder(): File? {
         val prefString = context.getString(R.string.pref_key_legacy_external_folder)
@@ -81,6 +101,11 @@ class LocalStorageProvider(
 
             while (directories.isNotEmpty()) {
                 val directory = directories.removeAt(0)
+                val psp = pspPackage(directory)
+                if (psp != null) {
+                    emit(listOf(psp))
+                    continue
+                }
                 val groups =
                     directory
                         .listFiles()

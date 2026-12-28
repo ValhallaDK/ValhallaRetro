@@ -24,6 +24,7 @@ internal data class RomEntry(
     val sha256: String = "",
     val coverUrl: String = "",
     val description: String = "",
+    val packageType: String = "",
 )
 
 internal data class RomSource(
@@ -68,6 +69,8 @@ internal object RomCatalog {
         require(entry.license.isNotBlank() && entry.license.length <= 160) { "A distribution license or permission is required" }
         val hash = entry.sha256.trim().lowercase(Locale.ROOT)
         require(hash.isEmpty() || hash.matches(Regex("[0-9a-f]{64}"))) { "Invalid SHA-256" }
+        require(entry.packageType.isEmpty() || (entry.packageType == StoreAdapters.PSP_PACKAGE &&
+            system == "psp" && extension == "zip" && StoreAdapters.isPspDownload(entry.url))) { "Invalid PSP package" }
         val cover = entry.coverUrl.trim().takeIf { it.isNotEmpty() }?.let(::validUrl).orEmpty()
         require(entry.description.length <= 1000) { "Description too long" }
         return entry.copy(url = validUrl(entry.url), filename = filename, system = system, sha256 = hash, coverUrl = cover)
@@ -91,6 +94,7 @@ internal object RomCatalog {
     fun read(source: RomSource): List<RomEntry> {
         val url = validUrl(source.url)
         if (url == HomebrewHub.SOURCE_URL) return HomebrewHub.read()
+        StoreAdapters.read(url)?.let { return it }
         client.newCall(Request.Builder().url(url).build()).execute().use { response ->
             check(response.isSuccessful) { "HTTP ${response.code}" }
             check(response.request.url.isHttps) { "Insecure redirect" }
@@ -143,8 +147,10 @@ internal object RomCatalog {
     }
 
     fun newSource(url: String, name: String, permission: String): RomSource {
-        val normalized = validUrl(url)
-        val label = name.trim().ifEmpty { normalized.toHttpUrlOrNull()!!.host }
+        val original = validUrl(url)
+        val recognized = StoreAdapters.recognize(original)
+        val normalized = recognized?.first ?: original
+        val label = name.trim().ifEmpty { recognized?.second ?: normalized.toHttpUrlOrNull()!!.host }
         require(label.length <= 80 && permission.trim().length <= 160)
         return RomSource(normalized, label, permission.trim())
     }

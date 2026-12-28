@@ -29,7 +29,9 @@ class LibretroDBMetadataProvider(
 
         val metadataResult =
             runCatching {
-                findByCRC(storageFile, db)
+                (if (storageFile.systemID == SystemID.PSP && storageFile.name.startsWith("psp-store-") &&
+                    storageFile.uri.path?.endsWith("/EBOOT.PBP") == true) findByKnownSystem(storageFile) else null)
+                    ?: findByCRC(storageFile, db)
                     ?: findBySerial(storageFile, db)
                     ?: findByFileName(db, storageFile)
                     ?: findByGameName(db, storageFile)
