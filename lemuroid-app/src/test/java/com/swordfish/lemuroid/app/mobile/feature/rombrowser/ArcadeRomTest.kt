@@ -6,6 +6,7 @@ import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.storage.ArcadeRomIdentity
 import java.io.File
+import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -34,6 +35,8 @@ class ArcadeRomTest {
             "https://example.org/MAME%202003-Plus%20Reference%20Set/example.zip".toHttpUrl(), "example.zip"))
         assertEquals("fbneo", DirectoryCatalog.systemHint(
             "https://example.org/FinalBurn%20Neo/example.zip".toHttpUrl(), "example.zip"))
+        assertEquals("mame2003plus", RomCatalog.validate(RomEntry("Demo",
+            "https://example.org/MAME%202003-Plus/example.zip", "example.zip", "CC0", "")).system)
     }
 
     @Test
@@ -93,6 +96,24 @@ class ArcadeRomTest {
         ArcadeZip.validate(single)
         assertArrayEquals(original, single.readBytes())
         assertTrue(runCatching { ArcadeZip.validate(zip("bundle.zip", "other.zip")) }.isFailure)
+        val stored = folder.newFile("stored.zip")
+        val payload = byteArrayOf(1, 2, 3)
+        val memberName = "chip.rom"
+        ZipOutputStream(stored.outputStream()).use {
+            it.putNextEntry(ZipEntry(memberName).apply {
+                method = ZipEntry.STORED
+                size = payload.size.toLong()
+                crc = CRC32().apply { update(payload) }.value
+            })
+            it.write(payload)
+            it.closeEntry()
+        }
+        ArcadeZip.validate(stored)
+        // Flip a byte in the stored member but leave its central-directory CRC intact.
+        val corrupt = stored.readBytes()
+        corrupt[30 + memberName.length] = 9
+        stored.writeBytes(corrupt)
+        assertTrue(runCatching { ArcadeZip.validate(stored) }.isFailure)
         // A truncated archive must fail even if its extension is .zip.
         single.writeBytes(original.copyOf(10))
         assertTrue(runCatching { ArcadeZip.validate(single) }.isFailure)

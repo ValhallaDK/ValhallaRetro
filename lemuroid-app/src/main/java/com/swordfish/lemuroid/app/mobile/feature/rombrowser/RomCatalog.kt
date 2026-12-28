@@ -60,7 +60,12 @@ internal object RomCatalog {
         }
         val extension = filename.substringAfterLast('.', "").lowercase(Locale.ROOT)
         val rawSystem = entry.system.trim().lowercase(Locale.ROOT)
-        val system = ArcadeRomIdentity.systemFromLabel(rawSystem)?.dbname ?: rawSystem
+        val system = ArcadeRomIdentity.systemFromLabel(rawSystem)?.dbname ?: rawSystem.ifEmpty {
+            if (extension == "zip") {
+                val hint = entry.url.toHttpUrlOrNull()?.let { DirectoryCatalog.systemHint(it, filename) }
+                hint?.takeIf { ArcadeRomIdentity.isArcade(SystemID.entries.firstOrNull { id -> id.dbname == it }) }.orEmpty()
+            } else ""
+        }
         val supported = GameSystem.all().flatMap { it.supportedExtensions + it.uniqueExtensions }.toSet() + "zip"
         require(extension in supported) { "Unsupported ROM extension" }
         require(system.isEmpty() || SystemID.entries.any { it.dbname == system }) { "Unknown console identifier" }

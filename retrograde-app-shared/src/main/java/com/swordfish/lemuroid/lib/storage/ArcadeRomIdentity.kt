@@ -25,14 +25,14 @@ object ArcadeRomIdentity {
     /** Trust only the downloader's exact root/system/entry-key/original.zip layout. */
     fun managedSystem(root: File, file: File): SystemID? =
         runCatching {
-            if (!file.extension.equals("zip", true)) return null
+            if (!file.extension.equals("zip", true)) return@runCatching null
             val canonical = file.canonicalFile
-            val keyDirectory = canonical.parentFile ?: return null
-            val systemDirectory = keyDirectory.parentFile ?: return null
+            val keyDirectory = canonical.parentFile ?: return@runCatching null
+            val systemDirectory = keyDirectory.parentFile ?: return@runCatching null
             if (!canonical.extension.equals("zip", true) ||
                 !entryKey.matches(keyDirectory.name) ||
                 systemDirectory.parentFile != root.canonicalFile
-            ) return null
+            ) return@runCatching null
             SystemID.entries.firstOrNull { isArcade(it) && it.dbname == systemDirectory.name }
         }.getOrNull()
 }
