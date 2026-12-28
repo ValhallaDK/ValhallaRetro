@@ -155,31 +155,54 @@ internal object RomCatalog {
         return RomSource(normalized, label, permission.trim())
     }
 
+    // Built-in, publisher-authorized homebrew catalogs. No commercial ROMs are bundled.
+    internal fun defaultSources(): List<RomSource> =
+        listOf(StoreAdapters.RETRO_URL, StoreAdapters.PSP_URL, HomebrewHub.SOURCE_URL)
+            .map { newSource(it, "", "") }
+
+    internal fun addDefaultSources(existing: List<RomSource>): List<RomSource> =
+        (existing + defaultSources()).distinctBy { it.url }
+
     fun configuredSources(context: Context): List<RomSource> {
-        val saved = context.getSharedPreferences("rom_browser", Context.MODE_PRIVATE).getString("configured_sources", null)
-        if (saved == null) return sources(context).mapNotNull { runCatching { newSource(it, "", "") }.getOrNull() }
-        return runCatching {
-            val json = JSONArray(saved)
-            List(json.length()) { index ->
-                val item = json.getJSONObject(index)
-                newSource(item.getString("url"), item.optString("name"), item.optString("permission"))
-            }
-        }.getOrDefault(emptyList())
+        val prefs = context.getSharedPreferences("rom_browser", Context.MODE_PRIVATE)
+        val saved = prefs.getString("configured_sources", null)
+        val existing = if (saved == null) {
+            sources(context).mapNotNull { runCatching { newSource(it, "", "") }.getOrNull() }
+        } else {
+            runCatching {
+                val json = JSONArray(saved)
+                List(json.length()) { index ->
+                    val item = json.getJSONObject(index)
+                    newSource(item.getString("url"), item.optString("name"), item.optString("permission"))
+                }
+            }.getOrDefault(emptyList())
+        }
+
+        // Seed both new installations and existing installs exactly once.
+        // A store removed by the user stays removed on subsequent launches.
+        if (prefs.getBoolean("default_homebrew_stores_v1", false)) return existing
+        val merged = addDefaultSources(existing)
+        prefs.edit()
+            .putString("configured_sources", encodeSources(merged))
+            .putBoolean("default_homebrew_stores_v1", true)
+            .apply()
+        return merged
     }
 
-    fun saveConfiguredSources(context: Context, sources: List<RomSource>) {
+    private fun encodeSources(sources: List<RomSource>): String {
         val json = JSONArray()
         sources.forEach { source ->
             json.put(JSONObject().put("url", source.url).put("name", source.name).put("permission", source.permission))
         }
-        context.getSharedPreferences("rom_browser", Context.MODE_PRIVATE).edit()
-            .putString("configured_sources", json.toString()).apply()
+        return json.toString()
     }
 
-    fun systemFor(entry: RomEntry): String =
-        entry.system.ifEmpty {
-            GameSystem.findByUniqueFileExtension(entry.filename.substringAfterLast('.'))?.id?.dbname.orEmpty()
-        }
+    fun saveConfiguredSources(context: Context, sources: List<RomSource>) {
+        context.getSharedPreferences("rom_browser", Context.MODE_PRIVATE).edit()
+            .putString("configured_sources", encodeSources(sources))
+            .putBoolean("default_homebrew_stores_v1", true)
+            .apply()
+    }
 
     fun sources(context: Context, key: String = "sources"): List<String> {
         val saved = context.getSharedPreferences("rom_browser", Context.MODE_PRIVATE).getString(key, "[]")

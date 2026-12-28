@@ -16,6 +16,18 @@ class StoreAdaptersTest {
     val temporary = TemporaryFolder()
 
     @Test
+    fun builtInStoresAreSeededWithoutReplacingCustomSources() {
+        val customized = RomCatalog.newSource(StoreAdapters.PSP_URL, "My PSP store", "")
+        val custom = RomCatalog.newSource("https://example.org/catalog.json", "My catalog", "")
+        val merged = RomCatalog.addDefaultSources(listOf(customized, custom))
+        assertEquals(3, RomCatalog.defaultSources().size)
+        assertEquals(4, merged.size)
+        assertEquals(customized, merged.first())
+        assertTrue(custom in merged)
+        assertEquals(merged, RomCatalog.addDefaultSources(merged))
+    }
+
+    @Test
     fun recognizesOptInStoreAddresses() {
         assertEquals(StoreAdapters.PSP_URL, RomCatalog.newSource("https://store.ppsspp.org", "", "").url)
         assertEquals("PPSSPP Store", RomCatalog.newSource(StoreAdapters.PSP_URL, "", "").name)
