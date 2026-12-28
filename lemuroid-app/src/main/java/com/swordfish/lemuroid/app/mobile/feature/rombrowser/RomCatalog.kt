@@ -204,6 +204,11 @@ internal object RomCatalog {
             .apply()
     }
 
+    fun systemFor(entry: RomEntry): String =
+        entry.system.ifEmpty {
+            GameSystem.findByUniqueFileExtension(entry.filename.substringAfterLast('.'))?.id?.dbname.orEmpty()
+        }
+
     fun sources(context: Context, key: String = "sources"): List<String> {
         val saved = context.getSharedPreferences("rom_browser", Context.MODE_PRIVATE).getString(key, "[]")
         return runCatching {
