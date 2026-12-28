@@ -30,6 +30,7 @@ import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.db.entity.DataFile
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
+import com.swordfish.lemuroid.lib.storage.ArcadeRomIdentity
 import com.swordfish.lemuroid.lib.storage.BaseStorageFile
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import com.swordfish.lemuroid.lib.storage.RomFiles
@@ -73,6 +74,12 @@ class LocalStorageProvider(
         if (packageFile != null && packageFile.uri == baseStorageFile.uri) {
             return StorageFile(packageFile.name, packageFile.size, uri = packageFile.uri, path = packageFile.path, systemID = SystemID.PSP)
         }
+        // Arcade cores read a complete set, not a single entry from the ZIP.
+        val arcadeSystem = file?.let { ArcadeRomIdentity.managedSystem(directoriesManager.getDownloadedRomsDirectory(), it) }
+        if (arcadeSystem != null) {
+            return StorageFile(baseStorageFile.name, baseStorageFile.size, uri = baseStorageFile.uri,
+                path = baseStorageFile.path, systemID = arcadeSystem)
+        }
         return DocumentFileParser.parseDocumentFile(context, baseStorageFile)
     }
 
@@ -98,6 +105,7 @@ class LocalStorageProvider(
     private fun walkDirectory(rootDirectory: File): Flow<List<BaseStorageFile>> =
         flow {
             val directories = mutableListOf(rootDirectory)
+            val downloadRoot = directoriesManager.getDownloadedRomsDirectory()
 
             while (directories.isNotEmpty()) {
                 val directory = directories.removeAt(0)
@@ -116,7 +124,10 @@ class LocalStorageProvider(
                 val newFiles = groups[false] ?: listOf()
 
                 directories.addAll(newDirectories)
-                emit((newFiles.map { BaseStorageFile(it.name, it.length(), it.toUri(), it.path) }))
+                emit(newFiles.map {
+                    BaseStorageFile(it.name, it.length(), it.toUri(), it.path,
+                        ArcadeRomIdentity.managedSystem(downloadRoot, it))
+                })
             }
         }
 
@@ -130,7 +141,8 @@ class LocalStorageProvider(
     private fun getGameRom(game: Game): File {
         val gamePath = Uri.parse(game.fileUri).path
         val originalFile = File(gamePath)
-        if (!originalFile.isZipped() || originalFile.name == game.fileName) {
+        if (!originalFile.isZipped() || originalFile.name == game.fileName ||
+            ArcadeRomIdentity.managedSystem(directoriesManager.getDownloadedRomsDirectory(), originalFile) != null) {
             return originalFile
         }
 

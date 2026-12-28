@@ -157,7 +157,17 @@ class LemuroidLibrary(
     ) {
         val updatedGames =
             entries
-                .map { it.game.copy(lastIndexedAt = startedAtMs) }
+                .map { (storage, game) ->
+                    val primary = storage.primaryFile
+                    val arcade = primary.managedArcadeSystem
+                    // Repair previously misidentified downloads without losing favorites,
+                    // custom presentation, history or the existing game ID.
+                    if (arcade != null) game.copy(
+                        systemId = arcade.dbname,
+                        fileName = primary.name,
+                        lastIndexedAt = startedAtMs,
+                    ) else game.copy(lastIndexedAt = startedAtMs)
+                }
 
         updatedGames
             .forEach { Timber.d("Updating game: $it") }

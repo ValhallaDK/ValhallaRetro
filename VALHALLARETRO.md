@@ -98,3 +98,17 @@ Local commands:
 git submodule update --init --recursive
 ./gradlew :lemuroid-app:testFreeDynamicDebugUnitTest :lemuroid-app:assembleFreeDynamicDebug
 ```
+
+## Arcade ROM sets
+
+MAME 2003-Plus and FBNeo use different ROM sets. The browser recognizes explicit
+set names and keeps the original game ZIP filename. A catalog of ZIPs is indexed
+as individual game archives; loose chip dumps are not treated as console games
+inside a named arcade bundle. Downloaded arcade ZIPs are checked for structure
+and each member's CRC, and delivered intact to the selected arcade core.
+This does not certify compatibility with the core's DAT: use a matching,
+preferably full non-merged ROM set. Split/merged sets may require parent, BIOS or
+CHD files; the browser does not automatically resolve those dependencies.
+Previously misidentified downloads in the managed arcade directory are corrected
+on rescan and at launch without discarding the existing game entry. Refresh an
+old remote catalog to obtain the updated system labels.

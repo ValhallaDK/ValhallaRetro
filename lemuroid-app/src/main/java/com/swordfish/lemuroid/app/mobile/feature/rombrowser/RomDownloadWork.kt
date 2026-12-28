@@ -19,6 +19,8 @@ import androidx.work.workDataOf
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.app.utils.android.createSyncForegroundInfo
 import com.swordfish.lemuroid.lib.library.GameSystem
+import com.swordfish.lemuroid.lib.library.SystemID
+import com.swordfish.lemuroid.lib.storage.ArcadeRomIdentity
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -114,7 +116,13 @@ class RomDownloadWork(context: Context, params: WorkerParameters) : CoroutineWor
             }
             val hash = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
             check(entry.sha256.isEmpty() || entry.sha256 == hash) { "SHA-256 mismatch" }
-            if (ext == "zip") validateZip(partial)
+            if (ext == "zip") {
+                validateZip(partial)
+                if (ArcadeRomIdentity.isArcade(SystemID.entries.firstOrNull { it.dbname == entry.system })) {
+                    val workerContext = coroutineContext
+                    ArcadeZip.validate(partial) { workerContext.ensureActive() }
+                }
+            }
             // Never expose partial files or overwrite an existing game.
             if (pspPackage) {
                 val unpack = File(directory, ".$id.unpack")

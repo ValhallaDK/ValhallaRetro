@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.shared.game
 
 import android.app.Activity
+import android.net.Uri
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.main.GameLaunchTaskHandler
 import com.swordfish.lemuroid.common.displayToast
@@ -8,6 +9,9 @@ import com.swordfish.lemuroid.lib.core.CoresSelection
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.lemuroid.lib.storage.ArcadeRomIdentity
+import com.swordfish.lemuroid.lib.storage.DirectoriesManager
+import java.io.File
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
@@ -34,11 +38,21 @@ class GameLauncher(
         }
 
         GlobalScope.launch {
-            val system = GameSystem.findById(game.systemId)
+            // The UI can return a cached database row before the next library rescan.
+            // Normalize it again immediately before choosing the core.
+            val launchGame = withContext(Dispatchers.IO) {
+                val uri = Uri.parse(game.fileUri)
+                val file = uri.path?.takeIf { uri.scheme == "file" }?.let(::File)
+                val arcade = file?.let {
+                    ArcadeRomIdentity.managedSystem(DirectoriesManager(activity.applicationContext).getDownloadedRomsDirectory(), it)
+                }
+                if (arcade != null && file != null) game.copy(systemId = arcade.dbname, fileName = file.name) else game
+            }
+            val system = GameSystem.findById(launchGame.systemId)
             val coreConfig = coresSelection.getCoreConfigForSystem(system)
             gameLaunchTaskHandler.handleGameStart(activity.applicationContext)
             withContext(Dispatchers.Main) {
-                BaseGameActivity.launchGame(activity, coreConfig, game, loadSave, leanback)
+                BaseGameActivity.launchGame(activity, coreConfig, launchGame, loadSave, leanback)
             }
             delay(1000)
             retrogradeDb.gameDao().updateLastPlayedAt(game.id, System.currentTimeMillis())

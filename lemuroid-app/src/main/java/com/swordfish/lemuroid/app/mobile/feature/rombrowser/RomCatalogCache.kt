@@ -13,7 +13,7 @@ internal object RomCatalogCache {
     private const val MAX_ENTRIES = 20000
     private fun file(context: Context, source: RomSource): File? {
         if (InternetArchiveCatalog.recognize(source.url) == null) return null
-        val input = listOf("v1", source.url, source.permission, source.consoles.sorted().joinToString(",")).joinToString("\u0000")
+        val input = listOf("v2", source.url, source.permission, source.consoles.sorted().joinToString(",")).joinToString("\u0000")
         val key = MessageDigest.getInstance("SHA-256").digest(input.toByteArray()).joinToString("") { "%02x".format(it.toInt() and 255) }
         return File(context.cacheDir, "rom-catalogs/$key.json")
     }

@@ -4,6 +4,7 @@ package com.swordfish.lemuroid.app.mobile.feature.rombrowser
 import android.text.Html
 import android.text.style.URLSpan
 import com.swordfish.lemuroid.lib.library.GameSystem
+import com.swordfish.lemuroid.lib.storage.ArcadeRomIdentity
 import okhttp3.HttpUrl
 import okhttp3.Request
 import org.w3c.dom.Element
@@ -43,6 +44,7 @@ internal object DirectoryCatalog {
     )
 
     internal fun consoleFromName(value: String): String {
+        ArcadeRomIdentity.systemFromLabel(value)?.let { return it.dbname }
         val normalized = value.substringBeforeLast('.', value).lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]"), "")
         aliases[normalized]?.let { return it }
         for (prefix in listOf("nintendo", "sega", "sony", "atari", "nec", "arcade")) {

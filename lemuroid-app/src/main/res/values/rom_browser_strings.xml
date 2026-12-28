@@ -67,4 +67,6 @@
     <string name="rom_store_select_none">Clear all</string>
     <string name="rom_store_apply_consoles">Apply</string>
     <string name="rom_store_console_overview">Consoles</string>
+    <string name="rom_browser_mame_compatibility">Use a MAME 2003-Plus compatible ROM set (based on MAME 0.78 with later changes), preferably a complete full non-merged game ZIP. Other MAME and FBNeo sets are not interchangeable. Parent or BIOS files may be required.</string>
+    <string name="rom_browser_fbneo_compatibility">Use a ROM set compatible with the installed FBNeo core, preferably a complete full non-merged game ZIP. MAME sets are not interchangeable. Parent or BIOS files may be required.</string>
 </resources>
