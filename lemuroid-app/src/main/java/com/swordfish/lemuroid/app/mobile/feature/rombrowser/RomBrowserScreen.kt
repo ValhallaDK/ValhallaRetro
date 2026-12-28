@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
@@ -78,6 +79,8 @@ fun RomBrowserScreen(
     var editingSourceUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var sourceName by rememberSaveable { mutableStateOf("") }
     var sourcePermission by rememberSaveable { mutableStateOf("") }
+    var sourceAuthorized by rememberSaveable { mutableStateOf(false) }
+    var sourceAdvanced by rememberSaveable { mutableStateOf(false) }
     var addingSource by remember { mutableStateOf(false) }
     var prefetchedSource by remember { mutableStateOf<Pair<RomSource, List<RomEntry>>?>(null) }
     var sourceError by remember { mutableStateOf<String?>(null) }
@@ -267,6 +270,7 @@ fun RomBrowserScreen(
                         sourceInput = HomebrewHub.SOURCE_URL
                         sourceName = "Homebrew Hub"
                         sourcePermission = ""
+                        sourceAuthorized = false
                         sourceError = null
                     }, enabled = !addingSource) {
                         Text(stringResource(R.string.rom_store_add_homebrew_hub))
@@ -281,20 +285,34 @@ fun RomBrowserScreen(
                     singleLine = true,
                 )
                 Text(stringResource(R.string.rom_store_source_help), style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(
-                    value = sourceName,
-                    onValueChange = { sourceName = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.rom_store_source_name)) },
-                    singleLine = true,
-                )
-                OutlinedTextField(
-                    value = sourcePermission,
-                    onValueChange = { sourcePermission = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.rom_store_source_permission)) },
-                    singleLine = true,
-                )
+                val recognizedSource = runCatching {
+                    StoreAdapters.recognize(RomCatalog.validUrl(sourceInput)) != null
+                }.getOrDefault(false)
+                if (!recognizedSource) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = sourceAuthorized, onCheckedChange = { sourceAuthorized = it }, enabled = !addingSource)
+                        Text(stringResource(R.string.rom_store_source_authorized), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                TextButton(onClick = { sourceAdvanced = !sourceAdvanced }) {
+                    Text(stringResource(R.string.rom_store_source_advanced))
+                }
+                if (sourceAdvanced) {
+                    OutlinedTextField(
+                        value = sourceName,
+                        onValueChange = { sourceName = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.rom_store_source_name)) },
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = sourcePermission,
+                        onValueChange = { sourcePermission = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.rom_store_source_permission)) },
+                        singleLine = true,
+                    )
+                }
                 if (addingSource) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 sourceError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -303,7 +321,8 @@ fun RomBrowserScreen(
                             addingSource = true
                             sourceError = null
                             try {
-                                val candidate = RomCatalog.newSource(sourceInput, sourceName, sourcePermission)
+                                val permission = sourcePermission.ifBlank { if (sourceAuthorized) RomCatalog.OWNER_PERMISSION else "" }
+                                val candidate = RomCatalog.newSource(sourceInput, sourceName, permission)
                                 val preview = withContext(Dispatchers.IO) { RomCatalog.read(candidate) }
                                 prefetchedSource = candidate to preview
                                 sources = sources.filterNot { it.url == candidate.url || it.url == editingSourceUrl } + candidate
@@ -313,6 +332,8 @@ fun RomBrowserScreen(
                                 editingSourceUrl = null
                                 sourceName = ""
                                 sourcePermission = ""
+                                sourceAuthorized = false
+                                sourceAdvanced = false
                                 refresh++
                                 showSources = false
                             } catch (cancelled: CancellationException) {
@@ -346,7 +367,9 @@ fun RomBrowserScreen(
                             editingSourceUrl = source.url
                             sourceInput = source.url
                             sourceName = source.name
-                            sourcePermission = source.permission
+                            sourceAuthorized = source.permission == RomCatalog.OWNER_PERMISSION
+                            sourcePermission = source.permission.takeUnless { it == RomCatalog.OWNER_PERMISSION }.orEmpty()
+                            sourceAdvanced = false
                             sourceError = null
                         }, enabled = !addingSource) {
                             Text(stringResource(R.string.rom_store_source_edit))

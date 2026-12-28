@@ -2,8 +2,6 @@
 package com.swordfish.lemuroid.app.mobile.feature.rombrowser
 
 import android.content.Context
-import android.text.Html
-import android.text.style.URLSpan
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemID
 import okhttp3.HttpUrl
@@ -36,6 +34,7 @@ internal data class RomSource(
 internal object RomCatalog {
     private const val MAX_CATALOG_BYTES = 2 * 1024 * 1024
     private const val MAX_ENTRIES = 5000
+    const val OWNER_PERMISSION = "User-confirmed authorized source"
 
     val client: OkHttpClient = OkHttpClient.Builder()
         .followSslRedirects(false)
@@ -101,10 +100,8 @@ internal object RomCatalog {
             val contents = boundedBody(checkNotNull(response.body))
             if (contents.startsWith("<")) {
                 require(source.permission.isNotBlank()) { "A distribution license or permission is required for file indexes" }
-                val html = Html.fromHtml(contents, Html.FROM_HTML_MODE_LEGACY)
-                val links = html.getSpans(0, html.length, URLSpan::class.java).asSequence().map { it.url }
-                val entries = directIndexEntries(response.request.url, links, source.permission)
-                require(entries.isNotEmpty()) { "No direct supported ROM file links found. Use an authorized JSON catalog or a direct file index." }
+                val entries = DirectoryCatalog.read(response.request.url, contents, source.permission)
+                require(entries.isNotEmpty()) { "No supported direct ROM links or directory index found. Download pages requiring scripts, login or access checks are not supported." }
                 return entries
             }
             val root = JSONObject(contents)
@@ -141,7 +138,7 @@ internal object RomCatalog {
                 require(url.host == base.host && url.port == base.port)
                 val filename = url.pathSegments.last()
                 val title = filename.substringBeforeLast('.').replace('_', ' ').take(150)
-                validate(RomEntry(title, url.toString(), filename, permission, ""))
+                validate(RomEntry(title, url.toString(), filename, permission, DirectoryCatalog.systemHint(url, filename)))
             }.getOrNull()
         }.distinctBy { it.url }.take(MAX_ENTRIES).toList()
     }
@@ -206,7 +203,7 @@ internal object RomCatalog {
 
     fun systemFor(entry: RomEntry): String =
         entry.system.ifEmpty {
-            GameSystem.findByUniqueFileExtension(entry.filename.substringAfterLast('.'))?.id?.dbname.orEmpty()
+            GameSystem.findByUniqueFileExtension(entry.filename.substringAfterLast('.').lowercase(Locale.ROOT))?.id?.dbname.orEmpty()
         }
 
     fun sources(context: Context, key: String = "sources"): List<String> {

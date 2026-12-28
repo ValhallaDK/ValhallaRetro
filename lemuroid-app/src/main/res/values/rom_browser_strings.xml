@@ -51,9 +51,11 @@
     <string name="rom_store_download_count">Downloads (%1$d)</string>
     <string name="rom_store_source_name">Source name (optional)</string>
     <string name="rom_store_source_permission">File index license or permission</string>
-    <string name="rom_store_source_help">Paste an authorized JSON catalog or a page with direct ROM files. For file indexes, enter the applicable license or permission. No sign-in or intermediate download pages.</string>
+    <string name="rom_store_source_help">Paste a supported catalog or a direct file index. Console subfolders are indexed automatically. No sign-in or intermediate download pages.</string>
     <string name="rom_store_source_setup_error">Could not save this source. Check the URL, permission and whether it provides direct ROM files or a supported catalog.</string>
     <string name="rom_store_source_edit">Edit</string>
     <string name="rom_store_add_homebrew_hub">Add Homebrew Hub</string>
     <string name="rom_store_homebrew_hub_hint">Optional online catalog for GB, GBC, GBA and NES. Only games and demos with recognized license metadata are shown.</string>
+    <string name="rom_store_source_authorized">I have permission to download files from this source.</string>
+    <string name="rom_store_source_advanced">Advanced options</string>
 </resources>

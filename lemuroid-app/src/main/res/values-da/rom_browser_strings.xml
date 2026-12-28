@@ -51,9 +51,11 @@
     <string name="rom_store_download_count">Downloads (%1$d)</string>
     <string name="rom_store_source_name">Kildenavn (valgfrit)</string>
     <string name="rom_store_source_permission">Licens eller tilladelse til filoversigt</string>
-    <string name="rom_store_source_help">Indsæt et lovligt JSON-katalog eller en side med direkte ROM-filer. Ved filoversigter indtastes licens eller tilladelse. Login og mellemsider understøttes ikke.</string>
+    <string name="rom_store_source_help">Indsæt et kompatibelt katalog eller en direkte filoversigt. Konsolmapper indekseres automatisk. Login og mellemsider understøttes ikke.</string>
     <string name="rom_store_source_setup_error">Kilden kunne ikke gemmes. Tjek adressen, tilladelsen og om siden tilbyder direkte ROM-filer eller et understøttet katalog.</string>
     <string name="rom_store_source_edit">Rediger</string>
     <string name="rom_store_add_homebrew_hub">Tilføj Homebrew Hub</string>
     <string name="rom_store_homebrew_hub_hint">Valgfrit onlinekatalog til GB, GBC, GBA og NES. Viser kun spil og demoer med kendte licensoplysninger.</string>
+    <string name="rom_store_source_authorized">Jeg har tilladelse til at downloade filer fra denne kilde.</string>
+    <string name="rom_store_source_advanced">Avancerede indstillinger</string>
 </resources>
