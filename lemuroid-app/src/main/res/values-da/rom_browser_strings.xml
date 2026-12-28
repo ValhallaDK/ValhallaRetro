@@ -67,4 +67,6 @@
     <string name="rom_store_select_none">Fravælg alle</string>
     <string name="rom_store_apply_consoles">Anvend</string>
     <string name="rom_store_console_overview">Konsoller</string>
+    <string name="rom_browser_mame_compatibility">Brug et ROMset, der passer til MAME 2003-Plus (baseret på MAME 0.78 med senere ændringer), helst en komplet full non-merged ZIP for spillet. Andre MAME- og FBNeo-sets er ikke nødvendigvis kompatible. Parent- eller BIOS-filer kan være nødvendige.</string>
+    <string name="rom_browser_fbneo_compatibility">Brug et ROMset, der passer til den installerede FBNeo-kerne, helst en komplet full non-merged ZIP for spillet. MAME-sets er ikke nødvendigvis kompatible. Parent- eller BIOS-filer kan være nødvendige.</string>
 </resources>

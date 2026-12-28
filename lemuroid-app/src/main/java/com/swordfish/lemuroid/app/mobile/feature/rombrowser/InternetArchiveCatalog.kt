@@ -156,6 +156,8 @@ internal object InternetArchiveCatalog {
                 val ext = filename.substringAfterLast('.', "").lowercase(Locale.ROOT)
                 // Multi-file disc descriptor and playlist files cannot be imported alone.
                 require(ext !in setOf("cue", "m3u", "m3u8", "7z", "rar"))
+                // A named console bundle is an index source, not a playable ROM itself.
+                require(ext != "zip" || DirectoryCatalog.consoleFromName(filename).isBlank())
                 val size = file.optLong("size", -1)
                 require(size in 1..MAX_ROM_BYTES)
                 val url = urlFor("download", id, *path.toTypedArray())

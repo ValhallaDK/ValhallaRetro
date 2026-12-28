@@ -591,7 +591,16 @@ fun RomBrowserScreen(
         AlertDialog(
             onDismissRequest = { pending = null },
             title = { Text(entry.title) },
-            text = { Text(stringResource(R.string.rom_browser_confirm, entry.license)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.rom_browser_confirm, entry.license))
+                    when (RomCatalog.systemFor(entry)) {
+                        "mame2003plus" -> Text(stringResource(R.string.rom_browser_mame_compatibility), modifier = Modifier.padding(top = 12.dp))
+                        "fbneo" -> Text(stringResource(R.string.rom_browser_fbneo_compatibility), modifier = Modifier.padding(top = 12.dp))
+                        else -> Unit
+                    }
+                }
+            },
             confirmButton = {
                 Button(onClick = {
                     pending = null

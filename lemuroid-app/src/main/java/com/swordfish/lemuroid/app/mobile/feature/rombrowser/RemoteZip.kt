@@ -4,6 +4,8 @@ package com.swordfish.lemuroid.app.mobile.feature.rombrowser
 import okhttp3.Request
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import com.swordfish.lemuroid.lib.library.GameSystem
+import com.swordfish.lemuroid.lib.library.SystemID
+import com.swordfish.lemuroid.lib.storage.ArcadeRomIdentity
 import java.util.Locale
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -110,9 +112,12 @@ internal object RemoteZip {
     private fun decode(bytes: ByteArray, start: Int, length: Int, flags: Int): String =
         String(bytes, start, length, if ((flags and 0x800) != 0) Charsets.UTF_8 else Charset.forName("CP437"))
 
-    fun catalogEntries(url: String, license: String, console: String = ""): List<RomEntry> {
+    fun catalogEntries(url: String, license: String, console: String = ""): List<RomEntry> =
+        catalogEntriesFromMembers(url, license, console, list(url))
+
+    internal fun catalogEntriesFromMembers(url: String, license: String, console: String, members: List<Member>): List<RomEntry> {
         val base = url.toHttpUrl()
-        return list(url).mapNotNull { member ->
+        return members.mapNotNull { member ->
             runCatching {
                 val filename = member.path.substringAfterLast('/')
                 val ext = filename.substringAfterLast('.', "").lowercase(Locale.ROOT)
@@ -121,6 +126,11 @@ internal object RemoteZip {
                     member.path.split('/').forEach { addPathSegment(it) }
                 }.build()
                 val hint = DirectoryCatalog.systemHint(hintUrl, filename)
+                // Arcade bundles contain complete per-game ZIPs, not individually playable
+                // chip dumps. Never interpret loose .bin/.rom files as console games.
+                val arcade = SystemID.entries.firstOrNull { it.dbname == console }
+                if (ArcadeRomIdentity.isArcade(arcade)) require(ext == "zip")
+                require(ext != "zip" || DirectoryCatalog.consoleFromName(filename).isBlank())
                 val inferred = GameSystem.findByUniqueFileExtension(ext)?.id?.dbname.orEmpty()
                 val consoleMatches = console.takeIf { it.isNotBlank() }?.let {
                     val game = GameSystem.findById(it)

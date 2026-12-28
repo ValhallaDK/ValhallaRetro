@@ -5,6 +5,7 @@ import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.metadata.GameMetadata
 import com.swordfish.lemuroid.lib.library.metadata.GameMetadataProvider
+import com.swordfish.lemuroid.lib.storage.ArcadeRomIdentity
 import com.swordfish.lemuroid.lib.storage.StorageFile
 import com.swordfish.lemuroid.metadata.libretrodb.db.LibretroDBManager
 import com.swordfish.lemuroid.metadata.libretrodb.db.LibretroDatabase
@@ -29,7 +30,14 @@ class LibretroDBMetadataProvider(
 
         val metadataResult =
             runCatching {
-                (if (storageFile.systemID == SystemID.PSP && storageFile.name.startsWith("psp-store-") &&
+                // A selected arcade core is authoritative: a shared short name or CRC
+                // in the other arcade database must never switch cores.
+                (if (ArcadeRomIdentity.isArcade(storageFile.systemID)) {
+                    db.gameDao().findByFileName(storageFile.name)
+                        .firstOrNull { it.system == storageFile.systemID?.dbname }
+                        ?.let(::convertToGameMetadata) ?: findByKnownSystem(storageFile)
+                } else null)
+                    ?: (if (storageFile.systemID == SystemID.PSP && storageFile.name.startsWith("psp-store-") &&
                     storageFile.uri.path?.endsWith("/EBOOT.PBP") == true) findByKnownSystem(storageFile) else null)
                     ?: findByCRC(storageFile, db)
                     ?: findBySerial(storageFile, db)

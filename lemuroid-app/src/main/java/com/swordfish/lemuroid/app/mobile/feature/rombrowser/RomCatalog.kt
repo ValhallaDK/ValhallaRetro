@@ -4,6 +4,7 @@ package com.swordfish.lemuroid.app.mobile.feature.rombrowser
 import android.content.Context
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemID
+import com.swordfish.lemuroid.lib.storage.ArcadeRomIdentity
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -58,7 +59,8 @@ internal object RomCatalog {
             "Invalid filename"
         }
         val extension = filename.substringAfterLast('.', "").lowercase(Locale.ROOT)
-        val system = entry.system.trim().lowercase(Locale.ROOT)
+        val rawSystem = entry.system.trim().lowercase(Locale.ROOT)
+        val system = ArcadeRomIdentity.systemFromLabel(rawSystem)?.dbname ?: rawSystem
         val supported = GameSystem.all().flatMap { it.supportedExtensions + it.uniqueExtensions }.toSet() + "zip"
         require(extension in supported) { "Unsupported ROM extension" }
         require(system.isEmpty() || SystemID.entries.any { it.dbname == system }) { "Unknown console identifier" }
