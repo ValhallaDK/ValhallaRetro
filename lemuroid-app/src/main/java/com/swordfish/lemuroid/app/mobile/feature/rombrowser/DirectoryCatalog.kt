@@ -38,13 +38,23 @@ internal object DirectoryCatalog {
         "nds" to "nds", "nintendods" to "nds", "nintendo3ds" to "3ds", "3ds" to "3ds",
         "gamecube" to "gcn", "nintendogamecube" to "gcn", "gcn" to "gcn", "gg" to "gg", "gamegear" to "gg",
         "atari2600" to "atari2600", "atari7800" to "atari7800", "lynx" to "lynx",
-        "segacd" to "scd", "pce" to "pce", "pcengine" to "pce",
+        "segacd" to "scd", "pce" to "pce", "pcengine" to "pce", "turbografx16" to "pce",
+        "2600" to "atari2600", "7800" to "atari7800", "ds" to "nds", "mame2003plus" to "mame2003plus",
     )
+
+    internal fun consoleFromName(value: String): String {
+        val normalized = value.substringBeforeLast('.', value).lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]"), "")
+        aliases[normalized]?.let { return it }
+        for (prefix in listOf("nintendo", "sega", "sony", "atari", "nec", "arcade")) {
+            if (normalized.startsWith(prefix)) aliases[normalized.removePrefix(prefix)]?.let { return it }
+        }
+        return ""
+    }
 
     fun systemHint(url: HttpUrl, filename: String): String {
         val ext = filename.substringAfterLast('.', "").lowercase(Locale.ROOT)
         for (segment in url.pathSegments.dropLast(1).asReversed()) {
-            val hint = aliases[segment.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]"), "")] ?: continue
+            val hint = consoleFromName(segment).takeIf { it.isNotBlank() } ?: continue
             val game = GameSystem.findById(hint)
             if (ext == "zip" || ext in game.supportedExtensions + game.uniqueExtensions) return hint
         }

@@ -23,6 +23,7 @@ internal data class RomEntry(
     val coverUrl: String = "",
     val description: String = "",
     val packageType: String = "",
+    val archiveMember: String = "",
 )
 
 internal data class RomSource(
@@ -70,6 +71,9 @@ internal object RomCatalog {
         require(hash.isEmpty() || hash.matches(Regex("[0-9a-f]{64}"))) { "Invalid SHA-256" }
         require(entry.packageType.isEmpty() || (entry.packageType == StoreAdapters.PSP_PACKAGE &&
             system == "psp" && extension == "zip" && StoreAdapters.isPspDownload(entry.url))) { "Invalid PSP package" }
+        require(entry.archiveMember.isEmpty() || (entry.packageType.isEmpty() &&
+            RemoteZip.safePath(entry.archiveMember) && entry.archiveMember.substringAfterLast('/') == filename &&
+            entry.url.toHttpUrlOrNull()?.pathSegments?.lastOrNull()?.endsWith(".zip", ignoreCase = true) == true)) { "Invalid archive member" }
         val cover = entry.coverUrl.trim().takeIf { it.isNotEmpty() }?.let(::validUrl).orEmpty()
         require(entry.description.length <= 1000) { "Description too long" }
         return entry.copy(url = validUrl(entry.url), filename = filename, system = system, sha256 = hash, coverUrl = cover)
@@ -93,8 +97,13 @@ internal object RomCatalog {
     fun read(source: RomSource): List<RomEntry> {
         val url = validUrl(source.url)
         if (url == HomebrewHub.SOURCE_URL) return HomebrewHub.read()
-        InternetArchiveCatalog.read(url)?.let { return it }
+        InternetArchiveCatalog.read(url, source.permission)?.let { return it }
         StoreAdapters.read(url)?.let { return it }
+        if (url.toHttpUrlOrNull()?.pathSegments?.lastOrNull()?.endsWith(".zip", ignoreCase = true) == true) {
+            require(source.permission.isNotBlank()) { "A distribution license or permission is required for ZIP catalogs" }
+            return RemoteZip.catalogEntries(url, source.permission, DirectoryCatalog.consoleFromName(url.toHttpUrlOrNull()!!.pathSegments.last()))
+                .also { require(it.isNotEmpty()) { "No supported ROM files found inside ZIP" } }
+        }
         client.newCall(Request.Builder().url(url).build()).execute().use { response ->
             check(response.isSuccessful) { "HTTP ${response.code}" }
             check(response.request.url.isHttps) { "Insecure redirect" }

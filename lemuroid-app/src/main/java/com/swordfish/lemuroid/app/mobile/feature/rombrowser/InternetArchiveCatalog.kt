@@ -15,7 +15,7 @@ internal object InternetArchiveCatalog {
     internal const val UNKNOWN_LICENSE = "License information unavailable or unverified — download only with permission"
     private const val PAGE_SIZE = 300
     private const val MAX_FILES = 15000
-    private const val MAX_GAMES = 5000
+    private const val MAX_GAMES = 20000
     private const val MAX_ROM_BYTES = 4L * 1024 * 1024 * 1024
     private val idPattern = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
     private val client by lazy {
@@ -85,7 +85,7 @@ internal object InternetArchiveCatalog {
         return null
     }
 
-    fun read(value: String): List<RomEntry>? {
+    fun read(value: String, permission: String): List<RomEntry>? {
         val id = itemId(value) ?: return null
         val info = fetch(urlFor("metadata", id, "metadata")).getJSONObject("result")
         check(!restricted(info)) { "Internet Archive item is restricted" }
@@ -93,7 +93,8 @@ internal object InternetArchiveCatalog {
         val count = fetch(urlFor("metadata", id, "files_count")).optInt("result", -1)
         check(count in 1..MAX_FILES) { "Archive file list is empty or too large (maximum $MAX_FILES files)" }
         val entries = linkedMapOf<String, RomEntry>()
-        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(90)
+        val archives = linkedMapOf<String, Pair<String, String>>()
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(150)
         for (start in 0 until count step PAGE_SIZE) {
             check(System.nanoTime() < deadline) { "Archive catalog timed out; choose a smaller item" }
             val url = urlFor("metadata", id, "files").newBuilder()
@@ -105,7 +106,26 @@ internal object InternetArchiveCatalog {
             parseFiles(id, info, page).forEach {
                 if (entries.size < MAX_GAMES) entries[it.url] = it
             }
-            if (entries.size >= MAX_GAMES) break
+            if (permission.isNotBlank()) {
+                for (i in 0 until page.length()) {
+                    val file = page.optJSONObject(i) ?: continue
+                    val name = file.optString("name")
+                    if (restricted(file) || file.optString("source") != "original" ||
+                        !RemoteZip.safePath(name) || !name.endsWith(".zip", true)) continue
+                    val console = DirectoryCatalog.consoleFromName(name.substringAfterLast('/'))
+                    if (console.isBlank() || archives.size >= 24) continue
+                    val license = licenseOf(file) ?: licenseOf(info)
+                    val label = license?.let { "Internet Archive metadata: $it" } ?: UNKNOWN_LICENSE
+                    archives[urlFor("download", id, *name.split('/').toTypedArray()).toString()] = console to label
+                }
+            }
+        }
+        // Inspect only named console bundles, never fetch a complete archive. Keep independent games even if a server refuses ranges.
+        for ((archiveUrl, pair) in archives) {
+            if (System.nanoTime() >= deadline || entries.size >= MAX_GAMES) break
+            runCatching { RemoteZip.catalogEntries(archiveUrl, pair.second, pair.first) }.getOrDefault(emptyList()).forEach {
+                if (entries.size < MAX_GAMES) entries[it.url + "\u0000" + it.archiveMember] = it
+            }
         }
         check(entries.isNotEmpty()) { "No supported public ROM files found in this item" }
         return entries.values.toList()

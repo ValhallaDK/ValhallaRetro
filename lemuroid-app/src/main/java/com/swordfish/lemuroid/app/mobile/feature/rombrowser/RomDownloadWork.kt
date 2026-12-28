@@ -46,6 +46,7 @@ class RomDownloadWork(context: Context, params: WorkerParameters) : CoroutineWor
                     system = inputData.getString("system").orEmpty(),
                     sha256 = inputData.getString("sha256").orEmpty(),
                     packageType = inputData.getString("packageType").orEmpty(),
+                    archiveMember = inputData.getString("archiveMember").orEmpty(),
                 ),
             )
             val ext = entry.filename.substringAfterLast('.').lowercase(Locale.ROOT)
@@ -62,7 +63,20 @@ class RomDownloadWork(context: Context, params: WorkerParameters) : CoroutineWor
             temporary = partial
             setForeground(createSyncForegroundInfo(NOTIFICATION_ID, notification(entry.title, -1)))
             val digest = MessageDigest.getInstance("SHA-256")
-            RomCatalog.client.newCall(Request.Builder().url(entry.url).build()).execute().use { response ->
+            if (entry.archiveMember.isNotBlank()) {
+                val workerContext = coroutineContext
+                RemoteZip.download(entry.url, entry.archiveMember, partial) { workerContext.ensureActive() }
+                partial.inputStream().use { input ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        workerContext.ensureActive()
+                        val size = input.read(buffer)
+                        if (size < 0) break
+                        digest.update(buffer, 0, size)
+                    }
+                }
+                setProgress(workDataOf("percent" to 100, "bytes" to partial.length()))
+            } else RomCatalog.client.newCall(Request.Builder().url(entry.url).build()).execute().use { response ->
                 check(response.isSuccessful) { "HTTP ${response.code}" }
                 check(response.request.url.isHttps) { "Insecure redirect" }
                 if (pspPackage) check(StoreAdapters.isPspDownload(response.request.url.toString())) { "Unexpected PSP redirect" }
@@ -173,7 +187,7 @@ class RomDownloadWork(context: Context, params: WorkerParameters) : CoroutineWor
         // Stable identity lets the same catalog entry be played again without another download.
         internal fun entryKey(entry: RomEntry): String {
             val rom = RomCatalog.validate(entry)
-            val data = (listOf(rom.url, rom.filename, rom.system, rom.sha256) + listOfNotNull(rom.packageType.takeIf { it.isNotEmpty() })).joinToString("\u0000")
+            val data = (listOf(rom.url, rom.filename, rom.system, rom.sha256) + listOfNotNull(rom.packageType.takeIf { it.isNotEmpty() }, rom.archiveMember.takeIf { it.isNotEmpty() })).joinToString("\u0000")
             return MessageDigest.getInstance("SHA-256").digest(data.toByteArray(Charsets.UTF_8))
                 .joinToString("") { "%02x".format(it.toInt() and 0xff) }
         }
@@ -198,6 +212,7 @@ class RomDownloadWork(context: Context, params: WorkerParameters) : CoroutineWor
                     "system" to rom.system,
                     "sha256" to rom.sha256,
                     "packageType" to rom.packageType,
+                    "archiveMember" to rom.archiveMember,
                 ))
                 .addTag(QUEUE)
                 .addTag(TITLE_TAG + rom.title)
