@@ -150,12 +150,14 @@ internal object StoreAdapters {
                     "sms" -> setOf("sms")
                     else -> emptySet()
                 })
+                // RetroBrews explicitly identifies these raw BIN files as Mega Drive ROMs.
+                val filename = if (entrySystem == "md" && extension == "bin") name.substringBeforeLast('.') + ".md" else name
                 val image = runCatching { safeFile(field("image")) }.getOrNull()
                     ?.takeIf { it.substringAfterLast('.').lowercase(Locale.ROOT) in setOf("png", "jpg", "jpeg") }
                     ?.let { fileUrl(it).toString() }.orEmpty()
                 RomCatalog.validate(
                     RomEntry(field("name").ifBlank { name.substringBeforeLast('.') }.take(150),
-                        fileUrl(name).toString(), name, RETRO_PERMISSION, entrySystem,
+                        fileUrl(name).toString(), filename, RETRO_PERMISSION, entrySystem,
                         coverUrl = image, description = field("desc").take(1000)),
                 )
             }.getOrNull()

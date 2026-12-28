@@ -56,6 +56,9 @@ class StoreAdaptersTest {
         assertEquals("Demo & Game", entries[0].title)
         assertEquals("https://raw.githubusercontent.com/retrobrews/nes-games/master/Demo%20Game.nes", entries[0].url)
         assertTrue(runCatching { StoreAdapters.parseRetro("nes-games", "<!DOCTYPE gameList><gameList/>") }.isFailure)
+        val megaDrive = StoreAdapters.parseRetro("md-games", "<gameList><game><path>./Demo.bin</path><name>Demo</name></game></gameList>").single()
+        assertEquals("Demo.md", megaDrive.filename)
+        assertTrue(megaDrive.url.endsWith("/Demo.bin"))
     }
 
     @Test
