@@ -28,7 +28,7 @@ class InternetArchiveCatalogTest {
     }
 
     @Test
-    fun indexesOnlyLicensedOriginalSupportedFilesAndSkipsPrivateFiles() {
+    fun indexesSupportedPublicRomFilesRegardlessOfLicenseMetadata() {
         val info = JSONObject("""{"mediatype":"software","licenseurl":"https://creativecommons.org/publicdomain/zero/1.0/"}""")
         val files = JSONArray("""[
             {"name":"Nintendo - NES/Demo Game.nes","source":"original","size":"32768"},
@@ -43,8 +43,11 @@ class InternetArchiveCatalogTest {
             {"name":"Unknown/Package.zip","source":"original","size":"1000"}
         ]""")
         val entries = InternetArchiveCatalog.parseFiles("example-catalog", info, files)
-        assertEquals(listOf("nes", "psx"), entries.map { it.system })
+        assertEquals(listOf("nes", "psx", "nes"), entries.map { it.system })
+        assertEquals(InternetArchiveCatalog.UNKNOWN_LICENSE, entries.last().license)
         assertEquals("https://archive.org/download/example-catalog/Nintendo%20-%20NES/Demo%20Game.nes", entries.first().url)
-        assertTrue(InternetArchiveCatalog.parseFiles("example-catalog", JSONObject("""{"mediatype":"software"}"""), files).isEmpty())
+        val unknown = InternetArchiveCatalog.parseFiles("example-catalog", JSONObject("""{"mediatype":"software"}"""), files)
+        assertEquals(entries.map { it.url }, unknown.map { it.url })
+        assertTrue(unknown.all { it.license == InternetArchiveCatalog.UNKNOWN_LICENSE })
     }
 }

@@ -279,7 +279,7 @@ fun RomBrowserScreen(
                 }
                 OutlinedTextField(
                     value = sourceInput,
-                    onValueChange = { sourceInput = it },
+                    onValueChange = { sourceInput = it; sourceAuthorized = false },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.rom_browser_source_url)) },
                     singleLine = true,
@@ -288,7 +288,11 @@ fun RomBrowserScreen(
                 val recognizedSource = runCatching {
                     StoreAdapters.recognize(RomCatalog.validUrl(sourceInput)) != null
                 }.getOrDefault(false)
-                if (!recognizedSource) {
+                val archiveSource = InternetArchiveCatalog.recognize(sourceInput) != null
+                if (archiveSource) {
+                    Text(stringResource(R.string.rom_store_archive_disclaimer), style = MaterialTheme.typography.bodySmall)
+                }
+                if (!recognizedSource || archiveSource) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = sourceAuthorized, onCheckedChange = { sourceAuthorized = it }, enabled = !addingSource)
                         Text(stringResource(R.string.rom_store_source_authorized), style = MaterialTheme.typography.bodyMedium)
@@ -344,7 +348,7 @@ fun RomBrowserScreen(
                                 addingSource = false
                             }
                         }
-                    }, enabled = sourceInput.isNotBlank() && !addingSource) {
+                    }, enabled = sourceInput.isNotBlank() && !addingSource && (!archiveSource || sourceAuthorized)) {
                         Text(stringResource(R.string.rom_browser_add_source))
                     }
                     TextButton(onClick = { directLink = null; showDirect = true }) {

@@ -10,8 +10,9 @@ import org.json.JSONObject
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
-/** User-added, openly licensed Internet Archive software items, using the public metadata API. */
+/** User-added public Internet Archive software catalogs. License metadata is informational, not verified permission. */
 internal object InternetArchiveCatalog {
+    internal const val UNKNOWN_LICENSE = "License information unavailable or unverified — download only with permission"
     private const val PAGE_SIZE = 300
     private const val MAX_FILES = 15000
     private const val MAX_GAMES = 5000
@@ -89,8 +90,6 @@ internal object InternetArchiveCatalog {
         val info = fetch(urlFor("metadata", id, "metadata")).getJSONObject("result")
         check(!restricted(info)) { "Internet Archive item is restricted" }
         check(info.optString("mediatype") == "software") { "This Internet Archive item is not a software catalog" }
-        val license = licenseOf(info)
-        check(license != null) { "This archive has no recognized distribution license. Choose an authorized software item." }
         val count = fetch(urlFor("metadata", id, "files_count")).optInt("result", -1)
         check(count in 1..MAX_FILES) { "Archive file list is empty or too large (maximum $MAX_FILES files)" }
         val entries = linkedMapOf<String, RomEntry>()
@@ -108,19 +107,19 @@ internal object InternetArchiveCatalog {
             }
             if (entries.size >= MAX_GAMES) break
         }
-        check(entries.isNotEmpty()) { "No authorized supported ROM files found in this item" }
+        check(entries.isNotEmpty()) { "No supported public ROM files found in this item" }
         return entries.values.toList()
     }
 
     internal fun parseFiles(id: String, info: JSONObject, files: JSONArray): List<RomEntry> {
         require(idPattern.matches(id) && !restricted(info))
-        val itemLicense = licenseOf(info) ?: return emptyList()
+        val itemLicense = licenseOf(info)
         return (0 until files.length()).mapNotNull { index ->
             runCatching {
                 val file = files.getJSONObject(index)
                 require(!restricted(file) && file.optString("source") == "original")
                 val actualLicense = if (listOf("licenseurl", "license", "rights").any { file.has(it) }) {
-                    licenseOf(file) ?: error("Unknown file license")
+                    licenseOf(file)
                 } else {
                     itemLicense
                 }
@@ -143,7 +142,8 @@ internal object InternetArchiveCatalog {
                 require(system.isNotBlank())
                 val title = filename.substringBeforeLast('.').replace('_', ' ').take(150)
                 require(!title.contains("bios", ignoreCase = true) && !title.contains("firmware", ignoreCase = true))
-                RomCatalog.validate(RomEntry(title, url.toString(), filename, "Internet Archive metadata: $actualLicense", system))
+                val licenseLabel = actualLicense?.let { "Internet Archive metadata: $it" } ?: UNKNOWN_LICENSE
+                RomCatalog.validate(RomEntry(title, url.toString(), filename, licenseLabel, system))
             }.getOrNull()
         }.distinctBy { it.url }
     }

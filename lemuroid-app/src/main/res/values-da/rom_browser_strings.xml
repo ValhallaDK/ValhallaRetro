@@ -58,4 +58,5 @@
     <string name="rom_store_homebrew_hub_hint">Valgfrit onlinekatalog til GB, GBC, GBA og NES. Viser kun spil og demoer med kendte licensoplysninger.</string>
     <string name="rom_store_source_authorized">Jeg har tilladelse til at downloade filer fra denne kilde.</string>
     <string name="rom_store_source_advanced">Avancerede indstillinger</string>
+    <string name="rom_store_archive_disclaimer">ValhallaRetro hoster eller leverer ikke spil. Katalogets licensoplysninger kan være ufuldstændige. Download kun filer, som du har tilladelse til at bruge.</string>
 </resources>

@@ -58,4 +58,5 @@
     <string name="rom_store_homebrew_hub_hint">Optional online catalog for GB, GBC, GBA and NES. Only games and demos with recognized license metadata are shown.</string>
     <string name="rom_store_source_authorized">I have permission to download files from this source.</string>
     <string name="rom_store_source_advanced">Advanced options</string>
+    <string name="rom_store_archive_disclaimer">ValhallaRetro does not host or supply games. Catalog license information may be incomplete. Only download files you have permission to use.</string>
 </resources>
